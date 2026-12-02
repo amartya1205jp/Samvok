@@ -309,7 +309,10 @@ export class SamService {
       const colours = [...new Set(candidates.map((p) => p.colour))];
       if (!c.colour && colours.length > 1) return this.ask(draftKey, c, 'colour', `Which colour? We have ${category} in ${colours.join(', ')}.`);
       const sizes = [...new Set(candidates.map((p) => p.size))];
-      return this.ask(draftKey, c, 'size', `Which size? We have ${candidates[0]!.name} in ${sizes.join(', ')}.`);
+      if (!c.size || sizes.length > 1) return this.ask(draftKey, c, 'size', `Which size? We have ${candidates[0]!.name} in ${sizes.join(', ')}.`);
+      // Same colour and size in different materials: SAM does not pick one.
+      const list = candidates.map((p) => `${p.name} (${p.material ?? 'material not recorded'}, SKU ${p.sku})`).join('; ');
+      return { text: `There is more than one ${c.colour ?? ''} ${category} in size ${c.size}: ${list}. Please update the right one in Owner mode, Inventory.`.replace(/\s+/g, ' '), action: this.nav('inventory', false, staff) };
     }
 
     const quantity = c.quantity;

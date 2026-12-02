@@ -38,7 +38,7 @@ describe('parseUtterance', () => {
 describe('product intent takes priority over greetings, thanks and goodbyes', () => {
   it('reads the reported message as a budget product search, not gratitude', () => {
     expect(parseUtterance('Hi thank you I want to buy a leather jacket and my budget is 2000 rupees Max')).toEqual({
-      intent: 'product_search', category: 'jacket', maxBudgetPaise: 200_000,
+      intent: 'product_search', category: 'jacket', material: 'leather', maxBudgetPaise: 200_000,
     });
   });
 

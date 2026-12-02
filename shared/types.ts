@@ -59,6 +59,10 @@ export interface Product {
   category: string;
   colour: string;
   size: string;
+  /** Material as the owner recorded it ("Genuine leather"); null when not recorded. Never guessed. */
+  material: string | null;
+  /** Normalised material used for matching ("leather"); null when not recorded. */
+  materialKey: string | null;
   pricePaise: number;
   stock: number;
   active: boolean;
@@ -159,11 +163,13 @@ export interface ConversationFocus {
   category?: string;
   colour?: string;
   size?: string;
+  /** Normalised material the customer asked for ("cotton"); matched only against recorded materials. */
+  material?: string;
   /** The customer's stated maximum budget in integer paise; kept until they state a new one. */
   maxPricePaise?: number;
   /** Intended use for recommendations: formal, casual, wedding, festive or winter. */
   use?: string;
-  /** Styles (category|colour) already shown in this conversation, so "other options" never repeats them. */
+  /** Styles (category|colour, plus |material when recorded) already shown, so "other options" never repeats them. */
   shown?: string[];
   /** An interpretation waiting for the customer's yes/no (English pivot text). Valid for one turn. */
   pending?: { text: string };

@@ -99,6 +99,7 @@ function fuzzyTargets(v: CatalogueVocabulary): Map<string, CorrectionKind> {
   for (const form of v.categories.keys()) if (/^[a-z]+$/.test(form)) targets.set(form, 'product');
   for (const c of v.colours) targets.set(c, 'colour');
   for (const w of v.nameWords) if (/^[a-z]+$/.test(w)) targets.set(w, 'material');
+  for (const key of v.materials.keys()) for (const w of key.split(' ')) if (/^[a-z]{3,}$/.test(w)) targets.set(w, 'material');
   return targets;
 }
 

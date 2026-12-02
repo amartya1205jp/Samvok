@@ -3,6 +3,7 @@ import { z } from 'zod';
 import type { AppContext } from '../context';
 import type { HealthResponse, SetupStatus } from '../../../shared/types';
 import { LANGUAGES } from '../../../shared/languages';
+import { MATERIAL_MAX_LENGTH } from '../../../shared/materials';
 import { transaction } from '../db/connection';
 import { AppError } from '../lib/errors';
 import { requireOwner } from '../middleware/auth';
@@ -84,6 +85,7 @@ export function systemRoutes(ctx: AppContext): Router {
       category: text(40).min(1),
       colour: text(40).min(1),
       size: text(20).min(1),
+      material: text(MATERIAL_MAX_LENGTH).nullable().optional(),
       pricePaise: z.number().int().positive().max(100_000_000),
       stock: z.number().int().min(0).max(100_000),
     })).max(200).default([]),

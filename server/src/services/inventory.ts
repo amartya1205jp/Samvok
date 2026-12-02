@@ -1,12 +1,13 @@
 import type { Db } from '../db/connection';
 import type { LanguageCode, Product } from '../../../shared/types';
+import { materialDisplay, materialKey } from '../../../shared/materials';
 import { AppError } from '../lib/errors';
 import { nowIso } from '../lib/time';
 import { recordAudit } from './audit';
 
 interface ProductRow {
   id: number; sku: string; name: string; names_json: string; category: string; colour: string; size: string;
-  price_paise: number; stock: number; active: number;
+  material: string | null; material_key: string; price_paise: number; stock: number; active: number;
 }
 
 export function mapProduct(r: ProductRow): Product {
@@ -18,6 +19,8 @@ export function mapProduct(r: ProductRow): Product {
     category: r.category,
     colour: r.colour,
     size: r.size,
+    material: r.material,
+    materialKey: r.material_key || null,
     pricePaise: r.price_paise,
     stock: r.stock,
     active: r.active === 1,
@@ -28,6 +31,8 @@ export interface ProductFilter {
   category?: string;
   colour?: string;
   size?: string;
+  /** Normalised material ("cotton"). Products without a recorded material never match. */
+  material?: string;
   includeInactive?: boolean;
   search?: string;
 }
@@ -45,11 +50,13 @@ export function listProducts(db: Db, filter: ProductFilter = {}): Product[] {
   if (filter.category) { where.push('category = ?'); params.push(filter.category); }
   if (filter.colour) { where.push('colour = ?'); params.push(filter.colour); }
   if (filter.size) { where.push('size = ? COLLATE NOCASE'); params.push(filter.size); }
-  if (filter.search) { where.push('(name LIKE ? OR sku LIKE ? OR category LIKE ?)'); const q = `%${filter.search}%`; params.push(q, q, q); }
-  const sql = `SELECT * FROM products ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY category, colour, id`;
+  if (filter.material) { where.push('material_key = ?'); params.push(materialKey(filter.material) ?? filter.material); }
+  if (filter.search) { where.push('(name LIKE ? OR sku LIKE ? OR category LIKE ? OR material LIKE ?)'); const q = `%${filter.search}%`; params.push(q, q, q, q); }
+  const sql = `SELECT * FROM products ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY category, colour, material_key, id`;
   const rows = db.prepare(sql).all(...params) as unknown as ProductRow[];
   return rows.map(mapProduct).sort((a, b) =>
-    a.category.localeCompare(b.category) || a.colour.localeCompare(b.colour) || sizeRank(a.size) - sizeRank(b.size));
+    a.category.localeCompare(b.category) || a.colour.localeCompare(b.colour)
+    || (a.materialKey ?? '').localeCompare(b.materialKey ?? '') || sizeRank(a.size) - sizeRank(b.size));
 }
 
 export function getProduct(db: Db, id: number): Product {
@@ -71,7 +78,20 @@ export interface NewProductInput {
   /** Optional: generated from category, colour and size when omitted. */
   sku?: string; name: string; names?: Partial<Record<LanguageCode, string>>;
   category: string; colour: string; size: string; pricePaise: number; stock: number;
+  /** Optional, as the owner writes it ("cotton", "Genuine leather"). Omitted or empty = not recorded. */
+  material?: string | null;
 }
+
+/** Validates an owner-entered material: [display, key], or [null, ''] when not recorded. */
+function materialColumns(raw: string | null | undefined): [string | null, string] {
+  const display = materialDisplay(raw);
+  if (!display) return [null, ''];
+  const key = materialKey(display);
+  if (!key) throw new AppError('VALIDATION_ERROR', 'Enter a material such as "cotton", or leave it empty');
+  return [display, key];
+}
+
+const DUPLICATE_MESSAGE = 'A product with this SKU, or with this category, colour, size and material, already exists';
 
 function assertMoneyAndStock(pricePaise?: number, stock?: number) {
   if (pricePaise !== undefined && (!Number.isSafeInteger(pricePaise) || pricePaise <= 0)) {
@@ -98,36 +118,48 @@ export function createProduct(db: Db, input: NewProductInput, actor: string): Pr
   const category = input.category.trim().toLowerCase();
   const colour = input.colour.trim().toLowerCase();
   const size = input.size.trim();
+  const [material, key] = materialColumns(input.material);
   const sku = input.sku?.trim() || generateSku(db, category, colour, size);
   try {
     const res = db.prepare(
-      `INSERT INTO products (sku, name, names_json, category, colour, size, price_paise, stock, active, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
-    ).run(sku, input.name.trim(), JSON.stringify(input.names ?? {}), category, colour, size, input.pricePaise, input.stock, now, now);
+      `INSERT INTO products (sku, name, names_json, category, colour, size, material, material_key, price_paise, stock, active, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
+    ).run(sku, input.name.trim(), JSON.stringify(input.names ?? {}), category, colour, size, material, key, input.pricePaise, input.stock, now, now);
     const product = getProduct(db, Number(res.lastInsertRowid));
     recordAudit(db, { actor, action: 'product.created', entityType: 'product', entityId: product.id, details: product });
     return product;
   } catch (err) {
     if (err instanceof Error && /UNIQUE/.test(err.message)) {
-      throw new AppError('CONFLICT', 'A product with this SKU, or this category/colour/size, already exists');
+      throw new AppError('CONFLICT', DUPLICATE_MESSAGE);
     }
     throw err;
   }
 }
 
-export interface ProductPatch { name?: string; pricePaise?: number; stock?: number; active?: boolean; names?: Partial<Record<LanguageCode, string>> }
+export interface ProductPatch {
+  name?: string; pricePaise?: number; stock?: number; active?: boolean; names?: Partial<Record<LanguageCode, string>>;
+  /** A new material, or null/empty to mark it as not recorded. */
+  material?: string | null;
+}
 
 export function updateProduct(db: Db, id: number, patch: ProductPatch, actor: string): Product {
   assertMoneyAndStock(patch.pricePaise, patch.stock);
   const before = getProduct(db, id);
-  const next = { ...before, ...patch };
-  db.prepare('UPDATE products SET name = ?, names_json = ?, price_paise = ?, stock = ?, active = ?, updated_at = ? WHERE id = ?').run(
-    next.name, JSON.stringify(next.names), next.pricePaise, next.stock, next.active ? 1 : 0, nowIso(), id,
-  );
+  const { material: materialPatch, ...rest } = patch;
+  const next = { ...before, ...rest };
+  const [material, key] = materialPatch !== undefined ? materialColumns(materialPatch) : [before.material, before.materialKey ?? ''];
+  try {
+    db.prepare('UPDATE products SET name = ?, names_json = ?, material = ?, material_key = ?, price_paise = ?, stock = ?, active = ?, updated_at = ? WHERE id = ?').run(
+      next.name, JSON.stringify(next.names), material, key, next.pricePaise, next.stock, next.active ? 1 : 0, nowIso(), id,
+    );
+  } catch (err) {
+    if (err instanceof Error && /UNIQUE/.test(err.message)) throw new AppError('CONFLICT', DUPLICATE_MESSAGE);
+    throw err;
+  }
   const after = getProduct(db, id);
   recordAudit(db, {
     actor, action: 'product.updated', entityType: 'product', entityId: id,
-    details: { before: { pricePaise: before.pricePaise, stock: before.stock, active: before.active, name: before.name }, changes: patch },
+    details: { before: { pricePaise: before.pricePaise, stock: before.stock, active: before.active, name: before.name, material: before.material }, changes: patch },
   });
   return after;
 }

@@ -92,14 +92,13 @@ describe('conversation: product requests win over greetings and thanks', () => {
   it('explains when nothing fits and suggests real alternatives', async () => {
     const { say } = await start(t);
     const above = await say('Show me jackets under 1000 rupees');
+    // The budget is never relaxed silently: only the cheapest real option, labelled as over budget.
     expect(above.reply.forCustomer!.text).toBe(
-      'Sorry, we have no jackets in stock within ₹1,000. The lowest-priced ones we have: Black Leather Jacket – ₹1,899 (M, L, XL); ' +
-      'Brown Leather Jacket – ₹1,999 (M, L); Tan Biker Leather Jacket – ₹3,499 (M, L, XL). Would you like one of these, or something else?',
+      'Sorry, we have no jackets in stock within ₹1,000. The cheapest one is above your budget: Black Leather Jacket – ₹1,899 (M, L, XL). Would you like it, or a different budget?',
     );
     const cheapest = await (await start(t)).say('Anything under 100 rupees?');
     expect(cheapest.reply.forCustomer!.text).toBe(
-      'Sorry, we have no items in stock within ₹100. The lowest-priced ones we have: Black Round-neck T-shirt – ₹499 (S, M, L, XL); ' +
-      'White Formal Shirt – ₹750 (M, L, XL); Blue Cotton Shirt – ₹800 (M, L, XL). Would you like one of these, or something else?',
+      'Sorry, we have no items in stock within ₹100. The cheapest one is above your budget: Black Round-neck T-shirt – ₹499 (S, M, L, XL). Would you like it, or a different budget?',
     );
     t.db.prepare('UPDATE products SET stock = 0').run();
     const nothing = await (await start(t)).say('Anything under 100 rupees?');
@@ -107,14 +106,17 @@ describe('conversation: product requests win over greetings and thanks', () => {
     expect(nothing.reply.products).toEqual([]);
   });
 
-  it('excludes out-of-stock products and suggests in-budget alternatives from other categories', async () => {
+  it('excludes out-of-stock products and offers an in-budget jacket labelled as another colour', async () => {
     const { say } = await start(t);
     for (const sku of ['JCKT-BLA-M', 'JCKT-BLA-L', 'JCKT-BLA-XL']) {
       t.db.prepare('UPDATE products SET stock = 0 WHERE sku = ?').run(sku);
     }
     const { reply } = await say('Do you have black jackets under 2000?');
-    expect(reply.forCustomer!.text).toMatch(/^Sorry, we have no jackets \(black\) in stock within ₹2,000\. Within your budget we do have: Black Round-neck T-shirt – ₹499/);
-    expect(reply.products.every((p) => p.stock > 0)).toBe(true);
+    expect(reply.forCustomer!.text).toBe(
+      'Sorry, we have no jackets (black, up to ₹2,000) in stock right now. Not in black, but in another colour: Brown Leather Jacket – ₹1,999 (M, L). ' +
+      'Would you like one of these, or shall I look for something else?',
+    );
+    expect(reply.products.every((p) => p.stock > 0 && p.pricePaise <= 200_000)).toBe(true);
   });
 
   it('replies in the customer language from templates (Tamil)', async () => {
@@ -203,10 +205,10 @@ describe('conversation: recommendations', () => {
     const { reply, customer } = await say('Can you recommend a jacket under 2000 rupees? I like brown, size L');
     expect(customer.intent).toBe('recommendation');
     expect(reply.intent).toBe('recommendation');
+    // Colour and size are requirements: the black jacket is not a match for "brown, size L".
     expect(reply.forCustomer!.text).toBe(
-      'My top 2 picks for you: ' +
-      '1) Brown Leather Jacket – ₹1,999 (M, L): matches the jackets you asked for, ₹1,999 is within your ₹2,000 budget, comes in your preferred colour, brown, size L is in stock, 5 in stock; ' +
-      '2) Black Leather Jacket – ₹1,899 (M, L, XL): matches the jackets you asked for, ₹1,899 is within your ₹2,000 budget, is black, not brown, size L is in stock, 9 in stock. ' +
+      'My top pick for you: ' +
+      '1) Brown Leather Jacket – ₹1,999 (L): matches the jackets you asked for, ₹1,999 is within your ₹2,000 budget, comes in your preferred colour, brown, size L is in stock, 3 in stock. ' +
       'Which one would you like?',
     );
     expect(reply.products.length).toBeGreaterThan(0);

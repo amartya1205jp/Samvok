@@ -1,4 +1,5 @@
 import type { Intent } from '../../../shared/types';
+import { KNOWN_MATERIALS, normaliseMaterialText } from '../../../shared/materials';
 
 /**
  * Deterministic intent parser for the limited retail vocabulary. It runs on
@@ -11,6 +12,8 @@ export interface ParsedUtterance {
   category?: string;
   colour?: string;
   size?: string;
+  /** Normalised material the customer asked for ("cotton", "faux leather"). */
+  material?: string;
   quantity?: number;
   discountBps?: number;
   /** Maximum budget the customer stated, in integer paise ("under ₹2,000" → 200000). */
@@ -25,13 +28,15 @@ export interface ParsedUtterance {
   clearColour?: boolean;
   clearSize?: boolean;
   clearBudget?: boolean;
+  /** "any material", "fabric doesn't matter". */
+  clearMaterial?: boolean;
 }
 
 const CATEGORY_PATTERNS: [RegExp, string][] = [
   [/\bt[\s-]?shirts?\b|\btees?\b/, 't-shirt'],
   [/\bshirts?\b/, 'shirt'],
   [/\b(trousers?|pants?|pair of trousers)\b/, 'trousers'],
-  [/\b(jeans?|denims?)\b/, 'jeans'],
+  [/\bjeans?\b/, 'jeans'],
   [/\bkurtis?\b/, 'kurti'],
   [/\bkurtas?\b/, 'kurta'],
   [/\b(sarees?|saris?)\b/, 'saree'],
@@ -49,6 +54,29 @@ function findCategory(t: string): string | undefined {
     if (re.test(t)) return cat;
   }
   return undefined;
+}
+
+/**
+ * Everyday product words outside the built-in categories. When a customer names one of these
+ * and the shop has no such category, the search says so instead of reusing the earlier product.
+ */
+const OTHER_PRODUCTS: [RegExp, string][] = [
+  [/\bbags?\b|\bhandbags?\b/, 'bag'], [/\bshoes?\b|\bsneakers?\b/, 'shoe'], [/\bsandals?\b/, 'sandal'], [/\bslippers?\b/, 'slipper'],
+  [/\bbelts?\b/, 'belt'], [/\bwallets?\b/, 'wallet'], [/\bsweaters?\b|\bjumpers?\b/, 'sweater'], [/\bsweatshirts?\b/, 'sweatshirt'],
+  [/\bhoodies?\b/, 'hoodie'], [/\bcoats?\b/, 'coat'], [/\bblazers?\b/, 'blazer'], [/\bdress(es)?\b/, 'dress'], [/\bskirts?\b/, 'skirt'],
+  [/\bsocks?\b/, 'sock'], [/\bscarf\b|\bscarves\b/, 'scarf'], [/\bshawls?\b/, 'shawl'], [/\bdupattas?\b/, 'dupatta'],
+  [/\blehengas?\b/, 'lehenga'], [/\bblouses?\b/, 'blouse'], [/\bcaps?\b/, 'cap'], [/\bhats?\b/, 'hat'], [/\bgloves?\b/, 'glove'],
+  [/\bshorts\b/, 'shorts'], [/\b(pyjamas?|pajamas?)\b/, 'pyjama'], [/\bsherwanis?\b/, 'sherwani'], [/\bleggings?\b/, 'legging'],
+];
+
+/** "Denim" alone means jeans; with another product word ("denim jacket") it is the material. */
+const DENIM = /\bdenims?\b/;
+
+/** Longest material first, so "faux leather" wins over "leather"; owner-recorded materials included. */
+function findMaterial(t: string, catalogue: string[] = []): string | undefined {
+  const text = ` ${normaliseMaterialText(t)} `;
+  const terms = [...new Set([...KNOWN_MATERIALS, ...catalogue])].filter((m) => m.length >= 3).sort((a, b) => b.length - a.length);
+  return terms.find((m) => new RegExp(`\\b${escapeRe(m)}s?\\b`).test(text));
 }
 
 function findColour(t: string): string | undefined {
@@ -149,7 +177,7 @@ function normalise(raw: string): string {
  * order signals are always checked before greeting, gratitude or farewell.
  */
 /** Categories and colours from the shop's own catalogue, so products the owner adds are understood too. */
-export interface CatalogueTerms { categories: string[]; colours: string[] }
+export interface CatalogueTerms { categories: string[]; colours: string[]; /** Recorded material keys. */ materials?: string[] }
 
 const GREETING = /^ (hi|hello|hey|namaste|namaskar|good (morning|afternoon|evening)|vanakkam)\b/;
 /** Words that can follow a greeting without asking anything: "Hello there", "Hi SAM", "Namaste ji". */
@@ -172,7 +200,11 @@ export function parseUtterance(raw: string, catalogue?: CatalogueTerms): ParsedU
   // Budget phrases are removed before reading quantities or discount words,
   // so "cheaper than 2000" is a budget, not a discount request.
   const rest = budget ? t.replace(budget.match, ' ') : t;
-  const category = findCategory(t) ?? findCatalogueTerm(t, catalogue?.categories);
+  const category = findCategory(t) ?? findCatalogueTerm(t, catalogue?.categories)
+    ?? OTHER_PRODUCTS.find(([re]) => re.test(t))?.[1] ?? (DENIM.test(t) ? 'jeans' : undefined);
+  const denimIsTheProduct = category === 'jeans' && !/\bjeans?\b/.test(t) && DENIM.test(t);
+  const foundMaterial = findMaterial(t, catalogue?.materials);
+  const material = foundMaterial === 'denim' && denimIsTheProduct ? undefined : foundMaterial;
   const colour = findColour(t) ?? findCatalogueTerm(t, catalogue?.colours);
   const size = findSize(rest);
   const quantity = findQuantity(rest);
@@ -183,11 +215,12 @@ export function parseUtterance(raw: string, catalogue?: CatalogueTerms): ParsedU
   const clearColour = has(t, /\bany colou?r\b|\bcolou?r (doesn't|does not|don't) matter\b/) || undefined;
   const clearSize = has(t, /\bany size\b|\bsize (doesn't|does not|don't) matter\b/) || undefined;
   const clearBudget = has(t, /\b(no|any|without a) budget\b|\bany price\b|\bprice (doesn't|does not|don't) matter\b/) || undefined;
-  const base = { category, colour, size, quantity, discountBps, maxBudgetPaise, mentionsBudget, use, clearColour, clearSize, clearBudget };
+  const clearMaterial = has(t, /\bany (material|fabric)\b|\b(material|fabric) (doesn't|does not|don't) matter\b/) || undefined;
+  const base = { category, colour, size, material, quantity, discountBps, maxBudgetPaise, mentionsBudget, use, clearColour, clearSize, clearBudget, clearMaterial };
   const strip = (p: ParsedUtterance): ParsedUtterance =>
     Object.fromEntries(Object.entries(p).filter(([, v]) => v !== undefined)) as unknown as ParsedUtterance;
 
-  const mentionsProduct = !!(category || colour || size);
+  const mentionsProduct = !!(category || colour || size || material);
   const wantsToBuy = has(t, /\b(i want|i need|i'd like|i would like|i'll take|i will take|i'll have|give me|add|buy|purchase|pack)\b/);
   const isShopping = wantsToBuy || has(t, /\b(show me|looking for|look for|do you have|have you got|find|search|something|anything|options?)\b/);
   const productSignal = mentionsProduct || maxBudgetPaise !== undefined || !!mentionsBudget;
@@ -236,7 +269,9 @@ export function parseUtterance(raw: string, catalogue?: CatalogueTerms): ParsedU
   if (size && !category) {
     return strip({ intent: 'size_request', ...base, wantsToBuy: wantsToBuy || undefined });
   }
-  if (category || mentionsBudget || (colour && has(t, /\b(have|show|looking|available)\b/))) {
+  // "Any cotton ones?" narrows, and "any material is fine" widens, the product being discussed.
+  const clearsSomething = !!(clearColour || clearSize || clearBudget || clearMaterial);
+  if (category || material || mentionsBudget || clearsSomething || (colour && has(t, /\b(have|show|looking|available)\b/))) {
     return strip({ intent: 'product_search', ...base });
   }
   // "I want to buy something" names no product yet, but it is still a shopping request.

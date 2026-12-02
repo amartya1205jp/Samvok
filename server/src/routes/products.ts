@@ -2,12 +2,15 @@ import { Router } from 'express';
 import { z } from 'zod';
 import type { AppContext } from '../context';
 import { LANGUAGE_CODES } from '../../../shared/languages';
+import { MATERIAL_MAX_LENGTH } from '../../../shared/materials';
 import { requireOwner } from '../middleware/auth';
 import { actorName } from '../services/auth';
 import { createProduct, getProduct, listProducts, updateProduct } from '../services/inventory';
 import { idParam } from './schemas';
 
 const names = z.partialRecord(z.enum(LANGUAGE_CODES), z.string().trim().min(1).max(80));
+/** Optional; empty or null means the material is not recorded. */
+const material = z.string().trim().max(MATERIAL_MAX_LENGTH).nullable();
 
 export function productRoutes(ctx: AppContext): Router {
   const r = Router();
@@ -16,6 +19,7 @@ export function productRoutes(ctx: AppContext): Router {
     category: z.string().trim().toLowerCase().max(40).optional(),
     colour: z.string().trim().toLowerCase().max(40).optional(),
     size: z.string().trim().max(20).optional(),
+    material: z.string().trim().toLowerCase().max(MATERIAL_MAX_LENGTH).optional(),
     search: z.string().trim().max(60).optional(),
     includeInactive: z.enum(['1', 'true']).optional(),
   });
@@ -38,6 +42,7 @@ export function productRoutes(ctx: AppContext): Router {
     category: z.string().trim().min(1).max(40),
     colour: z.string().trim().min(1).max(40),
     size: z.string().trim().min(1).max(20),
+    material: material.optional(),
     pricePaise: z.number().int().positive().max(100_000_000),
     stock: z.number().int().min(0).max(100_000),
   });
@@ -51,6 +56,7 @@ export function productRoutes(ctx: AppContext): Router {
     pricePaise: z.number().int().positive().max(100_000_000).optional(),
     stock: z.number().int().min(0).max(100_000).optional(),
     active: z.boolean().optional(),
+    material: material.optional(),
   });
   r.patch('/:id', requireOwner, (req, res) => {
     const { id } = idParam.parse(req.params);

@@ -15,6 +15,8 @@ export interface CatalogueVocabulary {
   sizes: Set<string>;
   /** Descriptive words from product names (leather, cotton, silk, biker…). */
   nameWords: Set<string>;
+  /** Recorded materials: normalised key → the owner's wording ("leather" → "Genuine leather"). */
+  materials: Map<string, string>;
   productNames: string[];
 }
 
@@ -33,19 +35,21 @@ export function catalogueVocabulary(db: Db): CatalogueVocabulary {
   const colours = new Set<string>();
   const sizes = new Set<string>();
   const nameWords = new Set<string>();
+  const materials = new Map<string, string>();
   const productNames = new Set<string>();
   for (const p of products) {
     for (const form of CATEGORY_FORMS[p.category] ?? [p.category, `${p.category}s`]) categories.set(form, p.category);
     colours.add(p.colour);
     sizes.add(p.size);
     productNames.add(p.name);
+    if (p.materialKey && !materials.has(p.materialKey)) materials.set(p.materialKey, p.material ?? p.materialKey);
     for (const w of p.name.toLowerCase().split(/[^a-z-]+/)) {
       if (w.length >= 3 && !NAME_STOPWORDS.has(w) && !colours.has(w) && !categories.has(w)) nameWords.add(w);
     }
   }
   // Colours may have been added after some name words were collected.
   for (const c of colours) nameWords.delete(c);
-  return { categories, colours, sizes, nameWords, productNames: [...productNames] };
+  return { categories, colours, sizes, nameWords, materials, productNames: [...productNames] };
 }
 
 /**
@@ -64,6 +68,7 @@ export function catalogueKeyterms(db: Db, language: LanguageCode | null): string
     : [];
   return limitKeyterms([
     ...categoryWords,
+    ...[...v.materials.keys()],
     ...sizes,
     ...[...v.nameWords],
     ...[...v.colours],

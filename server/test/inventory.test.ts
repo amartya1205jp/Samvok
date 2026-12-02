@@ -55,7 +55,8 @@ describe('stock enforcement', () => {
     const id = productId(db, 'SHIR-BLU-M');
     expect(() => updateProduct(db, id, { pricePaise: 799.5 }, 't')).toThrow(/paise/);
     expect(() => updateProduct(db, id, { stock: -1 }, 't')).toThrow(/Stock/);
-    expect(() => createProduct(db, { sku: 'X-1', name: 'X', category: 'shirt', colour: 'blue', size: 'M', pricePaise: 100, stock: 1 }, 't')).toThrow(/already exists/);
+    // Category, colour, size and material together identify a product (the blue M shirt is recorded as cotton).
+    expect(() => createProduct(db, { sku: 'X-1', name: 'X', category: 'shirt', colour: 'blue', size: 'M', material: '100% Cotton', pricePaise: 100, stock: 1 }, 't')).toThrow(/already exists/);
   });
 
   it('cart cannot exceed available stock', () => {

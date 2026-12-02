@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowRight, Check, Copy, Plus, Trash2, Volume2 } from 'lucid
 import type { AuthLoginResponse, LanguageCode, VoiceStatus } from '../../../shared/types';
 import { getLanguage, LANGUAGES } from '../../../shared/languages';
 import { formatPaise, rupeesToPaise } from '../../../shared/money';
+import { KNOWN_MATERIALS, MATERIAL_MAX_LENGTH } from '../../../shared/materials';
 import { AppHeader } from '../components/AppHeader';
 import { VoiceField, useSamGuest } from '../components/VoiceField';
 import { Button, Card, cx, Field, Input, Notice, Spinner } from '../components/ui';
@@ -11,9 +12,9 @@ import type { StoreInfo } from '../lib/hooks';
 import { Link, navigate, useTitle } from '../lib/router';
 import { speak, stopSpeaking } from '../voice';
 
-interface ProductRow { name: string; category: string; colour: string; size: string; price: string; stock: string }
+interface ProductRow { name: string; category: string; colour: string; size: string; material: string; price: string; stock: string }
 interface EmployeeRow { name: string; pin: string }
-const blankProduct = (): ProductRow => ({ name: '', category: '', colour: '', size: '', price: '', stock: '' });
+const blankProduct = (): ProductRow => ({ name: '', category: '', colour: '', size: '', material: '', price: '', stock: '' });
 
 const STEPS = [
   { key: 'business', title: 'Your business', say: 'Let us set up your shop. First, tell me your shop name. You can also add an address, phone number and opening hours. Press the orange microphone next to a box to fill it by speaking.' },
@@ -120,7 +121,7 @@ export function SetupPage({ info, voice, reload }: { info: StoreInfo | null; voi
         body: {
           business, owner: { name: owner.name, pin: owner.pin }, defaultCustomerLanguage: customerLanguage, shopkeeperLanguage,
           maxDiscountBps: Math.round(Number(maxDiscountPct) * 100), shopkeepersCanApproveDiscounts: shopkeepersCanApprove, lowStockThreshold: Number(lowStock),
-          products: filledProducts.map((p) => ({ name: p.name.trim(), category: p.category.trim().toLowerCase(), colour: p.colour.trim().toLowerCase(), size: p.size.trim(), pricePaise: rupeesToPaise(Number(p.price)), stock: Number(p.stock) })),
+          products: filledProducts.map((p) => ({ name: p.name.trim(), category: p.category.trim().toLowerCase(), colour: p.colour.trim().toLowerCase(), size: p.size.trim(), material: p.material.trim() || null, pricePaise: rupeesToPaise(Number(p.price)), stock: Number(p.stock) })),
           employees: employees.map((x) => ({ name: x.name.trim(), pin: x.pin })),
         },
       });
@@ -208,6 +209,7 @@ export function SetupPage({ info, voice, reload }: { info: StoreInfo | null; voi
                     <Field label="Category"><Input value={p.category} onChange={(e) => setProducts(products.map((x, j) => j === i ? { ...x, category: e.target.value } : x))} placeholder="shirt" maxLength={40} list="category-ideas" /></Field>
                     <Field label="Colour"><Input value={p.colour} onChange={(e) => setProducts(products.map((x, j) => j === i ? { ...x, colour: e.target.value } : x))} placeholder="blue" maxLength={40} /></Field>
                     <Field label="Size"><Input value={p.size} onChange={(e) => setProducts(products.map((x, j) => j === i ? { ...x, size: e.target.value } : x))} placeholder="M" maxLength={20} list="size-ideas" /></Field>
+                    <Field label="Material (optional)" hint="Only if you know it"><Input value={p.material} onChange={(e) => setProducts(products.map((x, j) => j === i ? { ...x, material: e.target.value } : x))} placeholder="cotton" maxLength={MATERIAL_MAX_LENGTH} list="material-ideas" /></Field>
                     <Field label="Price (₹ each)"><Input type="number" inputMode="decimal" min={1} step={0.01} value={p.price} onChange={(e) => setProducts(products.map((x, j) => j === i ? { ...x, price: e.target.value } : x))} /></Field>
                     <Field label="How many in stock"><Input type="number" inputMode="numeric" min={0} step={1} value={p.stock} onChange={(e) => setProducts(products.map((x, j) => j === i ? { ...x, stock: e.target.value } : x))} /></Field>
                     <div className="flex items-end gap-2">
@@ -219,6 +221,7 @@ export function SetupPage({ info, voice, reload }: { info: StoreInfo | null; voi
                 </Card>
               ))}
               <datalist id="category-ideas">{['shirt', 't-shirt', 'trousers', 'jeans', 'kurta', 'kurti', 'saree', 'jacket'].map((c) => <option key={c} value={c} />)}</datalist>
+              <datalist id="material-ideas">{KNOWN_MATERIALS.map((m) => <option key={m} value={m} />)}</datalist>
               <datalist id="size-ideas">{['S', 'M', 'L', 'XL', 'XXL', 'Free Size'].map((c) => <option key={c} value={c} />)}</datalist>
               <Button variant="secondary" onClick={() => setProducts([...products, blankProduct()])}><Plus className="h-5 w-5" aria-hidden />Add a product</Button>
             </div>
@@ -266,7 +269,7 @@ export function SetupPage({ info, voice, reload }: { info: StoreInfo | null; voi
               </dl>
               {filledProducts.length > 0 && (
                 <ul className="mt-4 space-y-1 text-fg-soft">
-                  {filledProducts.map((p, i) => <li key={i}>{p.name} · {p.colour} · {p.size} · {formatPaise(rupeesToPaise(Number(p.price)))} · {p.stock} in stock</li>)}
+                  {filledProducts.map((p, i) => <li key={i}>{p.name} · {p.colour} · {p.size}{p.material.trim() ? ` · ${p.material.trim()}` : ''} · {formatPaise(rupeesToPaise(Number(p.price)))} · {p.stock} in stock</li>)}
                 </ul>
               )}
             </Card>

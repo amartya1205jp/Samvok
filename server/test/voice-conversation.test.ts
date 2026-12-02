@@ -195,28 +195,39 @@ describe('"show me other options" never repeats what was shown', () => {
 
     const more = await say('Show me other options');
     expect(more.customer.intent).toBe('more_options');
-    expect(more.text).toBe('There are no other jackets within your ₹2,000 budget. Outside your budget we also have: Tan Biker Leather Jacket – ₹3,499 (M, L, XL). Would you like one of these?');
+    // Every requirement still applies; the over-budget jacket is offered only with that label.
+    expect(more.text).toBe(
+      'There are no other jackets (leather, up to ₹2,000) in stock besides the ones I already showed you. ' +
+      'The closest one is above your ₹2,000 budget: Tan Biker Leather Jacket – ₹3,499 (M, L, XL). Would you like one of these, or shall I look for something else?',
+    );
     expect(more.reply.products.some((p) => shownIds.has(p.id))).toBe(false);
     expectRealProducts(t, more.reply.products);
 
     const again = await say('Any other options?');
-    expect(again.text).toBe('Sorry, there are no other jackets in stock besides the ones I already showed you. Would you like to look at a different product?');
+    expect(again.text).toBe('Sorry, there are no other jackets (leather, up to ₹2,000) in stock besides the ones I already showed you. Would you like to look at a different product?');
     expect(again.reply.products).toEqual([]);
   });
 
-  it('without a budget, lists the styles not yet shown', async () => {
+  it('keeps the colour the customer asked for; other colours are offered only with that label', async () => {
     const { say } = await start(t);
     await say('Do you have black jackets?');
     const more = await say('Show me other jackets');
-    expect(more.text).toBe('Here are other jackets I have not shown you yet: Brown Leather Jacket – ₹1,999 (M, L); Tan Biker Leather Jacket – ₹3,499 (M, L, XL). Which one would you like, and what size do you need?');
+    expect(more.text).toBe(
+      'There are no other jackets (black) in stock besides the ones I already showed you. ' +
+      'Not in black, but in another colour: Brown Leather Jacket – ₹1,999 (M, L); Tan Biker Leather Jacket – ₹3,499 (M, L, XL). ' +
+      'Would you like one of these, or shall I look for something else?',
+    );
     expect(more.text).not.toMatch(/Black Leather/);
+    // Brown and tan were just shown (labelled), so with any colour there is nothing new left.
+    const anyColour = await say('Any colour is fine, show me other jackets');
+    expect(anyColour.text).toBe('Sorry, there are no other jackets in stock besides the ones I already showed you. Would you like to look at a different product?');
   });
 
   it('a single new option becomes the product under discussion', async () => {
     const { say } = await start(t);
     await say('Show me leather jackets under 2000');
     const more = await say('No budget, show me other options');
-    expect(more.text).toMatch(/^Here are other jackets I have not shown you yet: Tan Biker Leather Jacket – ₹3,499/);
+    expect(more.text).toMatch(/^Here are other jackets \(leather\) I have not shown you yet: Tan Biker Leather Jacket – ₹3,499/);
     const xl = await say('Do you have XL?');
     expect(xl.text).toBe('Yes, the Tan Biker Leather Jacket in size XL is in stock: 1 available at ₹3,499 each.');
   });

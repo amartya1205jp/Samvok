@@ -109,7 +109,7 @@ export function ProductStrip({ products, language }: { products: Product[]; lang
       {products.slice(0, 6).map((p) => (
         <li key={p.id} className="rounded-xl border border-line bg-paper px-3 py-2 text-ink">
           <p className="truncate text-sm font-semibold">{p.names[language] ?? p.name}</p>
-          <p className="text-xs text-muted">Size {p.size}</p>
+          <p className="text-xs text-muted">Size {p.size}{p.material ? ` · ${p.material}` : ''}</p>
           <div className="mt-1 flex items-baseline justify-between">
             <span className="text-sm font-bold">{formatPaise(p.pricePaise)}</span>
             <span className={cx('text-xs font-semibold', p.stock === 0 ? 'text-madder' : p.stock <= 3 ? 'text-attention-ink' : 'text-peacock')}>

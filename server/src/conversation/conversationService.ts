@@ -15,6 +15,9 @@ import {
   explain, isUseCase, priceRange, recommend, recommendationName, type Preferences, type Recommendation,
 } from './recommender';
 import { normaliseTranscript, type Correction, type NormalisedTranscript } from './normalize';
+import {
+  groupStyles, sameSize, searchCatalogue, styleKey, type Alternative, type Constraints, type SearchResult, type Style,
+} from './search';
 import { fillTemplate, hasTemplate, VOCAB, type TemplateKey } from './templates';
 import { catalogueVocabulary } from './vocabulary';
 
@@ -24,18 +27,6 @@ interface Reply { intent: Intent; customer: ReplyPart; shopkeeper?: ReplyPart; p
 
 const noVars: Vars = () => ({});
 const loc = (map: Partial<Record<LanguageCode, string>> | undefined, lang: LanguageCode, fallback: string) => map?.[lang] ?? map?.['en-IN'] ?? fallback;
-
-interface Style { key: string; category: string; colour: string; variants: Product[] }
-
-function groupStyles(products: Product[]): Style[] {
-  const map = new Map<string, Style>();
-  for (const p of products) {
-    const key = `${p.category}|${p.colour}`;
-    if (!map.has(key)) map.set(key, { key, category: p.category, colour: p.colour, variants: [] });
-    map.get(key)!.variants.push(p);
-  }
-  return [...map.values()];
-}
 
 const styleName = (s: Style, lang: LanguageCode) => localisedName(s.variants[0]!, lang);
 const inStockSizes = (s: Style) => s.variants.filter((v) => v.stock > 0).map((v) => v.size);
@@ -50,19 +41,68 @@ function optionsList(styles: Style[], lang: LanguageCode): string {
   return styles.map((s) => `${styleName(s, lang)} (${priceText(s)})`).join(', ');
 }
 
-const minPrice = (s: Style) => Math.min(...s.variants.map((v) => v.pricePaise));
-const byPrice = (a: Style, b: Style) => minPrice(a) - minPrice(b) || a.key.localeCompare(b.key);
+/** A material in the reply language: the owner's own wording in English, a known translation otherwise. */
+function materialName(key: string, lang: LanguageCode, display?: string | null): string {
+  return lang === 'en-IN' ? (display ?? key) : VOCAB.material[key]?.[lang] ?? display ?? key;
+}
 
 /** "Black Leather Jacket – ₹1,899 (M, L, XL)": name, price and the sizes actually in stock. */
-function stockLine(s: Style, lang: LanguageCode): string {
-  return `${styleName(s, lang)} – ${priceText(s)} (${sizesText(inStockSizes(s), lang)})`;
+function stockLine(s: Style, lang: LanguageCode, withMaterial = false): string {
+  const material = withMaterial && s.materialKey ? ` [${materialName(s.materialKey, lang, s.material)}]` : '';
+  return `${styleName(s, lang)}${material} – ${priceText(s)} (${sizesText(inStockSizes(s), lang)})`;
 }
 
 const MAX_LISTED = 5;
-function stockLines(styles: Style[], lang: LanguageCode): string {
-  const shown = styles.slice(0, MAX_LISTED).map((s) => stockLine(s, lang)).join('; ');
+function stockLines(styles: Style[], lang: LanguageCode, withMaterial = false): string {
+  const shown = styles.slice(0, MAX_LISTED).map((s) => stockLine(s, lang, withMaterial)).join('; ');
   return styles.length > MAX_LISTED ? `${shown}; …` : shown;
 }
+
+const constraintsOf = (f: ConversationFocus): Constraints => ({
+  category: f.category, colour: f.colour, size: f.size, material: f.material, maxPricePaise: f.maxPricePaise,
+});
+
+/** "jackets (black, leather, size XL, up to ₹3,000)": what the customer asked for, in their language. */
+function describeRequest(c: Constraints, lang: LanguageCode, withBudget = true): string {
+  const plural = (w: string) => (/(s|sh|ch|x)$/.test(w) ? (w.endsWith('s') ? w : `${w}es`) : `${w}s`);
+  const what = c.category ? loc(VOCAB.category[c.category], lang, plural(c.category)) : loc(VOCAB.items, lang, 'items');
+  const parts = [
+    c.colour ? loc(VOCAB.colour[c.colour], lang, c.colour) : '',
+    c.material ? materialName(c.material, lang) : '',
+    c.size ? loc(VOCAB.sizeLabel, lang, 'size {x}').replace('{x}', c.size) : '',
+    withBudget && c.maxPricePaise !== undefined ? loc(VOCAB.upTo, lang, 'up to {x}').replace('{x}', formatPaise(c.maxPricePaise)) : '',
+  ].filter(Boolean);
+  return parts.length ? `${what} (${parts.join(', ')})` : what;
+}
+
+/** Several template sentences as one reply part, rendered sentence by sentence in each language. */
+function composed(parts: ReplyPart[]): ReplyPart {
+  return { key: 'composed', vars: (lang) => ({ text: parts.map((p) => fillTemplate(p.key, lang, p.vars(lang))).join(' ') }) };
+}
+
+const styleIds = (styles: Style[]) => styles.slice(0, MAX_LISTED).flatMap((s) => s.variants.filter((v) => v.stock > 0).map((v) => v.id));
+
+/** One sentence per relaxed requirement, so every alternative says what it does not meet. */
+function alternativeParts(c: Constraints, result: SearchResult): ReplyPart[] {
+  const parts: ReplyPart[] = [];
+  if (result.materialUnrecorded.length > 0) {
+    const styles = result.materialUnrecorded;
+    parts.push({ key: 'material_unrecorded', vars: (lang) => ({ material: materialName(c.material!, lang), list: stockLines(styles, lang) }) });
+  }
+  const sentence = (a: Alternative): ReplyPart => {
+    switch (a.relaxes) {
+      case 'budget': return { key: 'alt_budget', vars: (lang) => ({ budget: formatPaise(c.maxPricePaise!), item: stockLine(a.styles[0]!, lang) }) };
+      case 'size': return { key: 'alt_size', vars: (lang) => ({ size: c.size!, list: stockLines(a.styles, lang) }) };
+      case 'colour': return { key: 'alt_colour', vars: (lang) => ({ colour: loc(VOCAB.colour[c.colour!], lang, c.colour!), list: stockLines(a.styles, lang) }) };
+      case 'material': return { key: 'alt_material', vars: (lang) => ({ material: materialName(c.material!, lang), list: stockLines(a.styles, lang, true) }) };
+    }
+  };
+  for (const a of result.alternatives) parts.push(sentence(a));
+  return parts;
+}
+
+const alternativeIds = (result: SearchResult) =>
+  [...styleIds(result.materialUnrecorded), ...result.alternatives.flatMap((a) => styleIds(a.styles))].slice(0, 12);
 
 /** "black or brown" / "काला या भूरा" */
 function orList(words: string[], lang: LanguageCode): string {
@@ -279,7 +319,7 @@ export class ConversationService {
   /** Parses English text, also recognising categories and colours the owner added to the catalogue. */
   parse(text: string): ParsedUtterance {
     const v = catalogueVocabulary(this.db);
-    return parseUtterance(text, { categories: [...new Set(v.categories.values())], colours: [...v.colours] });
+    return parseUtterance(text, { categories: [...new Set(v.categories.values())], colours: [...v.colours], materials: [...v.materials.keys()] });
   }
 
   /** Ambiguous reading: ask, showing what was heard. A single-candidate reading can be confirmed with "yes". */
@@ -307,7 +347,7 @@ export class ConversationService {
   /** Records which styles a reply showed, so "other options" can exclude them. */
   private rememberShown(sessionId: string, productIds: number[]): void {
     if (productIds.length === 0) return;
-    const keys = [...getProductsByIds(this.db, productIds).values()].map((p) => `${p.category}|${p.colour}`);
+    const keys = [...getProductsByIds(this.db, productIds).values()].map(styleKey);
     const focus = getSession(this.db, sessionId).focus;
     const shown = [...new Set([...(focus.shown ?? []), ...keys])].slice(-60);
     updateSession(this.db, sessionId, { focus: { ...focus, shown } });
@@ -358,16 +398,23 @@ export class ConversationService {
   // Intent handlers. All reads/writes go through validated services.
   // ---------------------------------------------------------------------------
 
+  /**
+   * What the customer is looking for, across turns. Rules:
+   * - Anything stated now replaces the earlier value ("only XL" after "L" means XL).
+   * - "any colour/size/material", "no budget" remove that requirement.
+   * - Switching from one product line to another ("now show me shirts" after jackets) is a new
+   *   search: colour, size, material, budget and occasion from the old line do not carry over.
+   * - Naming a product line for the first time keeps what was already said ("black", "under ₹3,000").
+   */
   private resolveFocus(sessionId: string, parsed: ParsedUtterance): ConversationFocus {
     const session = getSession(this.db, sessionId);
     const prev = session.focus;
-    const categoryChanged = parsed.category && parsed.category !== prev.category;
-    // Switching from one product line to another is a new search: its budget and occasion do not carry over.
-    const switchedLine = categoryChanged && !!prev.category;
+    const switchedLine = !!parsed.category && !!prev.category && parsed.category !== prev.category;
     const focus: ConversationFocus = {
       category: parsed.category ?? prev.category,
-      colour: parsed.clearColour ? undefined : parsed.colour ?? (categoryChanged ? undefined : prev.colour),
-      size: parsed.clearSize ? undefined : parsed.size ?? (categoryChanged ? undefined : prev.size),
+      colour: parsed.clearColour ? undefined : parsed.colour ?? (switchedLine ? undefined : prev.colour),
+      size: parsed.clearSize ? undefined : parsed.size ?? (switchedLine ? undefined : prev.size),
+      material: parsed.clearMaterial ? undefined : parsed.material ?? (switchedLine ? undefined : prev.material),
       maxPricePaise: parsed.clearBudget ? undefined : parsed.maxBudgetPaise ?? (switchedLine ? undefined : prev.maxPricePaise),
       use: parsed.use ?? (switchedLine ? undefined : prev.use),
       shown: prev.shown,
@@ -412,12 +459,15 @@ export class ConversationService {
     }
 
     const focus = this.resolveFocus(sessionId, parsed);
-    if (intent === 'product_search') {
-      if (focus.maxPricePaise !== undefined) return this.handleBudgetSearch(focus, focus.maxPricePaise);
-      if (parsed.mentionsBudget) return simple('need_budget');
+    if (intent === 'product_search' && focus.maxPricePaise === undefined && parsed.mentionsBudget) return simple('need_budget');
+    if (!focus.category && !focus.colour && !focus.material && !(intent === 'product_search' && focus.maxPricePaise !== undefined)) return simple('need_product');
+    if (intent === 'product_search') return this.handleSearch(focus);
+    let products = listProducts(this.db, { category: focus.category, colour: focus.colour });
+    if (focus.material) {
+      // Only a recorded material counts. Without one, the search explains what is and is not known.
+      products = products.filter((p) => p.materialKey === focus.material);
+      if (products.length === 0) return this.handleSearch(focus, intent);
     }
-    if (!focus.category && !focus.colour) return simple('need_product');
-    const products = listProducts(this.db, { category: focus.category, colour: focus.colour });
     const styles = groupStyles(products);
     const query = (lang: LanguageCode) => {
       const cat = focus.category ? loc(VOCAB.category[focus.category], lang, focus.category) : '';
@@ -444,9 +494,6 @@ export class ConversationService {
     const variant = focus.size ? style.variants.find((v) => v.size === focus.size) : undefined;
 
     switch (intent) {
-      case 'product_search':
-        if (inStockSizes(style).length === 0) return simple('none_in_stock', (lang) => ({ name: name(lang) }), ids(style.variants));
-        return simple('style_summary', (lang) => ({ name: name(lang), price: priceText(style), sizes: sizes(lang) }), ids(style.variants));
       case 'size_enquiry':
         if (inStockSizes(style).length === 0) return simple('none_in_stock', (lang) => ({ name: name(lang) }), ids(style.variants));
         return simple('sizes_available', (lang) => ({ name: name(lang), sizes: sizes(lang) }), ids(style.variants));
@@ -496,59 +543,51 @@ export class ConversationService {
   }
 
   /**
-   * Budget search over the real products table: only active, in-stock variants
-   * priced at or below the budget. Prices and stock in the reply come from the DB.
+   * Product search over the real catalogue. Every requirement the customer stated (category,
+   * colour, size, material, budget) is a hard filter; prices, sizes and stock come from the DB.
+   * When nothing matches, the reply says so and offers real alternatives, each labelled with
+   * the one requirement it does not meet. `exclude` holds style keys already shown.
    */
-  private handleBudgetSearch(focus: ConversationFocus, budgetPaise: number): Reply {
-    const intent: Intent = 'product_search';
-    const budget = formatPaise(budgetPaise);
-    const inStock = listProducts(this.db, { category: focus.category, colour: focus.colour }).filter((p) => p.stock > 0);
-    const matches = groupStyles(inStock.filter((p) => p.pricePaise <= budgetPaise)).sort(byPrice);
-    const query = (lang: LanguageCode) => {
-      const cat = focus.category ? loc(VOCAB.category[focus.category], lang, focus.category) : loc(VOCAB.items, lang, 'items');
-      const col = focus.colour ? loc(VOCAB.colour[focus.colour], lang, focus.colour) : '';
-      return col ? `${cat} (${col})` : cat;
-    };
-    const variantIds = (styles: Style[]) => styles.slice(0, MAX_LISTED).flatMap((s) => s.variants.map((v) => v.id)).slice(0, 12);
+  private handleSearch(focus: ConversationFocus, intent: Intent = 'product_search', exclude?: Set<string>): Reply {
+    const c = constraintsOf(focus);
+    const products = listProducts(this.db, { category: c.category });
+    const result = searchCatalogue(products, c, exclude ? { isExcluded: (st) => exclude.has(st.key) } : {});
+    return result.exact.length > 0 ? this.foundReply(c, result.exact, intent) : this.noMatchReply(c, result, intent);
+  }
 
-    if (matches.length === 0) {
-      // Nothing fits: offer real alternatives rather than inventing any.
-      const above = groupStyles(inStock).sort(byPrice).slice(0, 3);
-      if (above.length) {
-        return { intent, customer: { key: 'budget_none_above', vars: (lang) => ({ query: query(lang), budget, list: stockLines(above, lang) }) }, productIds: variantIds(above) };
+  private foundReply(c: Constraints, matches: Style[], intent: Intent): Reply {
+    const variantIds = (styles: Style[]) => styles.slice(0, MAX_LISTED).flatMap((st) => st.variants.map((v) => v.id)).slice(0, 12);
+    if (c.maxPricePaise === undefined) {
+      if (matches.length === 1) {
+        const style = matches[0]!;
+        return { intent, customer: { key: 'style_summary', vars: (lang) => ({ name: styleName(style, lang), price: priceText(style), sizes: sizesText(inStockSizes(style), lang) }) }, productIds: variantIds(matches) };
       }
-      if (focus.category || focus.colour) {
-        const others = groupStyles(listProducts(this.db).filter((p) => p.stock > 0 && p.pricePaise <= budgetPaise)).sort(byPrice).slice(0, 3);
-        if (others.length) {
-          return { intent, customer: { key: 'budget_none_other', vars: (lang) => ({ query: query(lang), budget, list: stockLines(others, lang) }) }, productIds: variantIds(others) };
-        }
-      }
-      return { intent, customer: { key: 'budget_none', vars: () => ({ budget }) }, productIds: [] };
+      return { intent, customer: { key: 'options_list', vars: (lang) => ({ list: optionsList(matches, lang) }) }, productIds: matches.map((st) => st.variants[0]!.id).slice(0, 12) };
     }
-
+    const budget = formatPaise(c.maxPricePaise);
     if (matches.length === 1) {
       const only = matches[0]!;
       const freeSizeOnly = only.variants.every((v) => v.size === 'Free Size');
+      const question = c.size || freeSizeOnly ? 'q_which' : 'q_size';
       return {
         intent,
-        customer: { key: 'budget_found_one', vars: (lang) => ({ budget, item: stockLine(only, lang), question: fillTemplate(freeSizeOnly ? 'q_which' : 'q_size', lang, {}) }) },
+        customer: { key: 'budget_found_one', vars: (lang) => ({ budget, item: stockLine(only, lang), question: fillTemplate(question, lang, {}) }) },
         productIds: variantIds(matches),
       };
     }
-
     // Ask about colour when that is what separates the options, otherwise ask which one.
-    const colours = [...new Set(matches.slice(0, MAX_LISTED).map((s) => s.colour))];
-    const sameCategory = new Set(matches.map((s) => s.category)).size === 1;
-    const question = (lang: LanguageCode) => (sameCategory && colours.length === Math.min(matches.length, MAX_LISTED)
-      ? fillTemplate('q_colour_size', lang, { colours: orList(colours.map((c) => loc(VOCAB.colour[c], lang, c)), lang) })
-      : fillTemplate('q_which_size', lang, {}));
+    const colours = [...new Set(matches.slice(0, MAX_LISTED).map((st) => st.colour))];
+    const sameCategory = new Set(matches.map((st) => st.category)).size === 1;
+    const question = (lang: LanguageCode) => (sameCategory && !c.colour && colours.length === Math.min(matches.length, MAX_LISTED)
+      ? fillTemplate(c.size ? 'q_colour' : 'q_colour_size', lang, { colours: orList(colours.map((col) => loc(VOCAB.colour[col], lang, col)), lang) })
+      : fillTemplate(c.size ? 'q_which' : 'q_which_size', lang, {}));
     return {
       intent,
       customer: {
         key: 'budget_found',
         vars: (lang) => ({
           count: matches.length,
-          what: sameCategory && focus.category ? loc(VOCAB.category[focus.category], lang, focus.category) : loc(VOCAB.options, lang, 'options'),
+          what: sameCategory && c.category ? loc(VOCAB.category[c.category], lang, c.category) : loc(VOCAB.options, lang, 'options'),
           budget,
           list: stockLines(matches, lang),
           question: question(lang),
@@ -556,6 +595,35 @@ export class ConversationService {
       },
       productIds: variantIds(matches),
     };
+  }
+
+  private noMatchReply(c: Constraints, result: SearchResult, intent: Intent): Reply {
+    const alts = result.alternatives;
+    // Only the budget is unmet: say so, and show the cheapest real option with its price.
+    if (alts.length === 1 && alts[0]!.relaxes === 'budget' && result.materialUnrecorded.length === 0) {
+      const cheapest = alts[0]!.styles[0]!;
+      return {
+        intent,
+        customer: { key: 'budget_none_above', vars: (lang) => ({ query: describeRequest(c, lang, false), budget: formatPaise(c.maxPricePaise!), item: stockLine(cheapest, lang) }) },
+        productIds: styleIds([cheapest]),
+      };
+    }
+    if (alts.length === 0 && result.materialUnrecorded.length === 0) {
+      const onlyBudget = c.maxPricePaise !== undefined && !c.category && !c.colour && !c.material && !c.size;
+      if (onlyBudget) return { intent, customer: { key: 'budget_none', vars: () => ({ budget: formatPaise(c.maxPricePaise!) }) }, productIds: [] };
+      // The product line exists but nothing of it is in stock.
+      const line = groupStyles(listProducts(this.db, { category: c.category, colour: c.colour, material: c.material }));
+      if (line.length === 1 && line[0]!.variants.every((v) => v.stock === 0)) {
+        return { intent, customer: { key: 'none_in_stock', vars: (lang) => ({ name: styleName(line[0]!, lang) }) }, productIds: line[0]!.variants.map((v) => v.id) };
+      }
+      return { intent, customer: { key: 'not_found', vars: (lang) => ({ query: describeRequest(c, lang) }) }, productIds: [] };
+    }
+    const parts: ReplyPart[] = [
+      { key: 'no_match', vars: (lang) => ({ query: describeRequest(c, lang) }) },
+      ...alternativeParts(c, result),
+      { key: 'alt_question', vars: noVars },
+    ];
+    return { intent, customer: composed(parts), productIds: alternativeIds(result) };
   }
 
   /** Explainable recommendations ranked from real, active, in-stock products (see recommender.ts). */
@@ -569,10 +637,10 @@ export class ConversationService {
     }
     const focus = this.resolveFocus(sessionId, parsed);
     const prefs: Preferences = {
-      category: focus.category, colour: focus.colour, size: focus.size, maxPricePaise: focus.maxPricePaise,
+      category: focus.category, colour: focus.colour, size: focus.size, material: focus.material, maxPricePaise: focus.maxPricePaise,
       use: isUseCase(focus.use) ? focus.use : undefined,
     };
-    if (!prefs.category && !prefs.colour && !prefs.size && prefs.maxPricePaise === undefined && !prefs.use) {
+    if (!prefs.category && !prefs.colour && !prefs.size && !prefs.material && prefs.maxPricePaise === undefined && !prefs.use) {
       return { intent, customer: { key: 'recommend_need_info', vars: noVars }, productIds: [] };
     }
     const result = recommend(this.db, prefs);
@@ -593,11 +661,16 @@ export class ConversationService {
 
     const nm = result.noMatch!;
     const why = (lang: LanguageCode): string => {
-      const category = nm.category ? loc(VOCAB.category[nm.category], lang, nm.category) : '';
+      const category = nm.category ? loc(VOCAB.category[nm.category], lang, nm.category) : loc(VOCAB.items, lang, 'items');
       switch (nm.reason) {
         case 'category_out_of_stock': return fillTemplate('why_none_category', lang, { category });
         case 'over_budget': return fillTemplate('why_none_budget', lang, { category, price: formatPaise(nm.cheapestPaise!), budget: formatPaise(nm.budgetPaise!) });
         case 'no_use_match': return fillTemplate('why_none_use', lang, { use: loc(VOCAB.use[nm.use!], lang, nm.use!) });
+        case 'colour_unavailable': return fillTemplate('why_none_colour', lang, { colour: loc(VOCAB.colour[prefs.colour!], lang, prefs.colour!) });
+        case 'size_unavailable': return fillTemplate('why_none_size', lang, { size: prefs.size! });
+        case 'material_unavailable': return fillTemplate('why_none_material', lang, { material: materialName(prefs.material!, lang) });
+        case 'material_unrecorded': return fillTemplate('why_none_material_unknown', lang, { material: materialName(prefs.material!, lang) });
+        case 'no_exact_match': return fillTemplate('why_none_all', lang, {});
         default: return fillTemplate('why_none_stock', lang, {});
       }
     };
@@ -618,27 +691,32 @@ export class ConversationService {
     const intent: Intent = parsed.intent;
     const size = parsed.size!;
     const focus = this.resolveFocus(sessionId, parsed);
-    if (!focus.category && !focus.colour) return { intent, customer: { key: 'need_product_for_size', vars: () => ({ size }) }, productIds: [] };
-    let styles = groupStyles(listProducts(this.db, { category: focus.category, colour: focus.colour }));
+    if (!focus.category && !focus.colour && !focus.material) return { intent, customer: { key: 'need_product_for_size', vars: () => ({ size }) }, productIds: [] };
+    let products = listProducts(this.db, { category: focus.category, colour: focus.colour });
+    if (focus.material) products = products.filter((p) => p.materialKey === focus.material);
+    // The budget is a hard limit: variants above it are not offered as matches.
     const budget = focus.maxPricePaise;
-    if (budget !== undefined) {
-      const affordable = styles.filter((st) => st.variants.some((v) => v.pricePaise <= budget));
-      if (affordable.length) styles = affordable;
-    }
-    const query = (lang: LanguageCode) => [
-      focus.category ? loc(VOCAB.category[focus.category], lang, focus.category) : '',
-      focus.colour ? `(${loc(VOCAB.colour[focus.colour], lang, focus.colour)})` : '',
-    ].filter(Boolean).join(' ');
-    if (styles.length === 0) return { intent, customer: { key: 'not_found', vars: (lang) => ({ query: query(lang) }) }, productIds: [] };
+    const withinBudget = (v: Product) => budget === undefined || v.pricePaise <= budget;
+    const all = groupStyles(products);
+    const styles = all.map((st) => ({ ...st, variants: st.variants.filter(withinBudget) })).filter((st) => st.variants.length > 0);
+    // Nothing within the budget (or with the recorded material): the search explains and labels alternatives.
+    if (styles.length === 0) return products.length === 0 && !focus.material && focus.maxPricePaise === undefined
+      ? { intent, customer: { key: 'not_found', vars: (lang) => ({ query: describeRequest(constraintsOf(focus), lang) }) }, productIds: [] }
+      : this.handleSearch(focus, intent);
 
-    const inSize = (st: Style) => st.variants.find((v) => v.size === size && v.stock > 0);
+    const inSize = (st: Style) => st.variants.find((v) => sameSize(v.size, size) && v.stock > 0);
     if (styles.length === 1) {
       const style = styles[0]!;
       const name = (lang: LanguageCode) => styleName(style, lang);
       const sizes = (lang: LanguageCode) => sizesText(inStockSizes(style), lang);
-      const variant = style.variants.find((v) => v.size === size);
+      const variant = style.variants.find((v) => sameSize(v.size, size));
       const ids = style.variants.map((v) => v.id);
-      if (!variant) return { intent, customer: { key: 'size_not_made', vars: (lang) => ({ name: name(lang), size, sizes: sizes(lang) }) }, productIds: ids };
+      if (!variant) {
+        // Made in this size, but only above the budget: say so rather than "not made".
+        const overBudget = all.find((st) => st.key === style.key)!.variants.some((v) => sameSize(v.size, size) && v.stock > 0);
+        if (overBudget) return this.handleSearch(focus, intent);
+        return { intent, customer: { key: 'size_not_made', vars: (lang) => ({ name: name(lang), size, sizes: sizes(lang) }) }, productIds: ids };
+      }
       if (variant.stock === 0) return { intent, customer: { key: 'out_of_stock', vars: (lang) => ({ name: name(lang), size, sizes: sizes(lang) }) }, productIds: ids };
       const price = formatPaise(variant.pricePaise);
       if (parsed.wantsToBuy) {
@@ -659,44 +737,44 @@ export class ConversationService {
     const unavailableText = (lang: LanguageCode) => unavailable.map((st) => `${styleName(st, lang)} (${inStockWord(lang)}: ${sizesText(inStockSizes(st), lang)})`).join('; ');
     const ids = [...available.map((st) => inSize(st)!.id), ...unavailable.flatMap((st) => st.variants.filter((v) => v.stock > 0).map((v) => v.id))].slice(0, 12);
     if (available.length === 0) {
-      return { intent, customer: { key: 'size_none', vars: (lang) => ({ size, what: query(lang) || loc(VOCAB.options, lang, 'options'), unavailable: unavailableText(lang) }) }, productIds: ids };
+      const what = (lang: LanguageCode) => describeRequest({ ...constraintsOf(focus), size: undefined }, lang, false);
+      return { intent, customer: { key: 'size_none', vars: (lang) => ({ size, what: what(lang), unavailable: unavailableText(lang) }) }, productIds: ids };
     }
     if (unavailable.length === 0) return { intent, customer: { key: 'size_all', vars: (lang) => ({ size, available: availableText(lang) }) }, productIds: ids };
     return { intent, customer: { key: 'size_some', vars: (lang) => ({ size, available: availableText(lang), unavailable: unavailableText(lang) }) }, productIds: ids };
   }
 
-  /** "Show me other options": real in-stock styles not already shown in this conversation. */
+  /**
+   * "Show me another option": real in-stock styles not shown yet in this conversation. Every
+   * requirement the customer stated still applies; if nothing new meets them all, the reply
+   * says so and offers alternatives, each labelled with the requirement it relaxes.
+   */
   private handleMoreOptions(sessionId: string, parsed: ParsedUtterance): Reply {
     const intent: Intent = 'more_options';
     const focus = this.resolveFocus(sessionId, parsed);
     const shown = new Set(focus.shown ?? []);
     if (!focus.category && shown.size === 0) return { intent, customer: { key: 'need_product_for_more', vars: noVars }, productIds: [] };
-    // Earlier colour/size narrowing does not apply to "something different".
-    updateSession(this.db, sessionId, { focus: { ...focus, colour: undefined, size: undefined } });
+    const c = constraintsOf(focus);
+    const products = listProducts(this.db, { category: c.category });
+    // Nothing has ever matched this request: answer it as a search, leaving out what was already shown.
+    if (searchCatalogue(products, c).exact.length === 0) return this.handleSearch(focus, intent, shown);
+    const result = searchCatalogue(products, c, { isExcluded: (st) => shown.has(st.key) });
+    const what = (lang: LanguageCode) => describeRequest(c, lang);
 
-    const inStock = listProducts(this.db, { category: focus.category }).filter((p) => p.stock > 0);
-    const budget = focus.maxPricePaise;
-    const fresh = (list: Product[]) => groupStyles(list).filter((st) => !shown.has(st.key)).sort(byPrice);
-    const within = fresh(budget === undefined ? inStock : inStock.filter((p) => p.pricePaise <= budget));
-    const what = (lang: LanguageCode) => (focus.category ? loc(VOCAB.category[focus.category], lang, focus.category) : loc(VOCAB.options, lang, 'options'));
-    const ids = (styles: Style[]) => styles.slice(0, MAX_LISTED).flatMap((st) => st.variants.filter((v) => v.stock > 0).map((v) => v.id)).slice(0, 12);
-
-    if (within.length > 0) {
+    if (result.exact.length > 0) {
+      const fresh = result.exact;
       // A single new option becomes the product under discussion ("I want an XL" then refers to it).
-      if (within.length === 1) updateSession(this.db, sessionId, { focus: { ...getSession(this.db, sessionId).focus, category: within[0]!.category, colour: within[0]!.colour } });
+      if (fresh.length === 1) updateSession(this.db, sessionId, { focus: { ...getSession(this.db, sessionId).focus, category: fresh[0]!.category, colour: fresh[0]!.colour } });
       return {
         intent,
-        customer: { key: 'more_found', vars: (lang) => ({ what: what(lang), list: stockLines(within, lang), question: fillTemplate('q_which_size', lang, {}) }) },
-        productIds: ids(within),
+        customer: { key: 'more_found', vars: (lang) => ({ what: what(lang), list: stockLines(fresh, lang), question: fillTemplate(c.size ? 'q_which' : 'q_which_size', lang, {}) }) },
+        productIds: fresh.flatMap((st) => st.variants.map((v) => v.id)).slice(0, 12),
       };
     }
-    if (budget !== undefined) {
-      const over = fresh(inStock.filter((p) => p.pricePaise > budget));
-      if (over.length > 0) {
-        return { intent, customer: { key: 'more_over_budget', vars: (lang) => ({ what: what(lang), budget: formatPaise(budget), list: stockLines(over, lang) }) }, productIds: ids(over) };
-      }
-    }
-    return { intent, customer: { key: 'more_none', vars: (lang) => ({ what: what(lang) }) }, productIds: [] };
+    const alternatives = alternativeParts(c, result);
+    if (alternatives.length === 0) return { intent, customer: { key: 'more_none', vars: (lang) => ({ what: what(lang) }) }, productIds: [] };
+    const parts: ReplyPart[] = [{ key: 'more_none_short', vars: (lang) => ({ what: what(lang) }) }, ...alternatives, { key: 'alt_question', vars: noVars }];
+    return { intent, customer: composed(parts), productIds: alternativeIds(result) };
   }
 
   /** Goodbye only ends the chat politely; an unconfirmed order is pointed out, never placed. */

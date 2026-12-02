@@ -40,7 +40,6 @@ describe('customer mode without voice or reasoning providers: greetings', () => 
 
   it.each([
     'Hi, is the Cardivan in stock?',
-    'Hi, do you have sweaters?',
     'Hello, what are your opening hours?',
     'Good morning, what do you sell?',
   ])('"%s" is passed to the shopkeeper, not answered with the welcome', async (text) => {
@@ -53,6 +52,8 @@ describe('customer mode without voice or reasoning providers: greetings', () => 
 
   it('answers product questions that open with a greeting from the catalogue', async () => {
     const say = await productionShop(t);
+    // Sweaters are not in this catalogue: an honest answer from the inventory, not the welcome.
+    expect((await say('Hi, do you have sweaters?')).forCustomer!.text).toBe("Sorry, we don't have sweaters right now.");
     expect((await say('Hi, do you have coats?')).forCustomer!.text).toBe('Yes, we have the Leather fur coat at ₹4,000. Sizes in stock: XL.');
     expect((await say('Hello, do you have a black jacket?')).forCustomer!.text).toBe('Yes, we have the Cardivan at ₹2,500. Sizes in stock: XXL.');
   });

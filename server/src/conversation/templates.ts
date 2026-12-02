@@ -171,14 +171,9 @@ export const TEMPLATES = {
     'ta-IN': 'உங்கள் {budget} பட்ஜெட்டில் ஒரு விருப்பம் கிடைத்தது: {item}. {question}',
   },
   budget_none_above: {
-    'en-IN': 'Sorry, we have no {query} in stock within {budget}. The lowest-priced ones we have: {list}. Would you like one of these, or something else?',
-    'hi-IN': 'माफ़ कीजिए, {budget} के अंदर हमारे पास स्टॉक में {query} नहीं है। हमारे पास सबसे कम कीमत वाले: {list}। क्या आप इनमें से कोई लेंगे, या कुछ और देखेंगे?',
-    'ta-IN': 'மன்னிக்கவும், {budget}க்குள் எங்களிடம் {query} இருப்பில் இல்லை. எங்களிடம் உள்ள குறைந்த விலை விருப்பங்கள்: {list}. இவற்றில் ஒன்று வேண்டுமா, அல்லது வேறு ஏதாவது வேண்டுமா?',
-  },
-  budget_none_other: {
-    'en-IN': 'Sorry, we have no {query} in stock within {budget}. Within your budget we do have: {list}. Would you like to see any of these?',
-    'hi-IN': 'माफ़ कीजिए, {budget} के अंदर हमारे पास स्टॉक में {query} नहीं है। आपके बजट में ये उपलब्ध हैं: {list}। क्या आप इनमें से कुछ देखना चाहेंगे?',
-    'ta-IN': 'மன்னிக்கவும், {budget}க்குள் எங்களிடம் {query} இருப்பில் இல்லை. உங்கள் பட்ஜெட்டில் இவை உள்ளன: {list}. இவற்றில் ஏதாவது பார்க்க விரும்புகிறீர்களா?',
+    'en-IN': 'Sorry, we have no {query} in stock within {budget}. The cheapest one is above your budget: {item}. Would you like it, or a different budget?',
+    'hi-IN': 'माफ़ कीजिए, {budget} के अंदर हमारे पास स्टॉक में {query} नहीं है। सबसे सस्ता विकल्प आपके बजट से ऊपर है: {item}। क्या आप इसे लेंगे, या बजट बदलेंगे?',
+    'ta-IN': 'மன்னிக்கவும், {budget}க்குள் எங்களிடம் {query} இருப்பில் இல்லை. மிகக் குறைந்த விலையுள்ளது உங்கள் பட்ஜெட்டை விட அதிகம்: {item}. அது வேண்டுமா, அல்லது வேறு பட்ஜெட்டா?',
   },
   budget_none: {
     'en-IN': 'Sorry, we have nothing in stock within {budget} right now.',
@@ -209,6 +204,52 @@ export const TEMPLATES = {
     'en-IN': 'Which one would you like?',
     'hi-IN': 'आपको कौन-सा चाहिए?',
     'ta-IN': 'உங்களுக்கு எது வேண்டும்?',
+  },
+  q_colour: {
+    'en-IN': 'Would you prefer {colours}?',
+    'hi-IN': 'आपको {colours} में से कौन-सा रंग पसंद है?',
+    'ta-IN': '{colours} – எந்த நிறம் வேண்டும்?',
+  },
+  /** Several sentences rendered separately in the reply language (see composed()). */
+  composed: {
+    'en-IN': '{text}',
+    'hi-IN': '{text}',
+    'ta-IN': '{text}',
+  },
+  no_match: {
+    'en-IN': 'Sorry, we have no {query} in stock right now.',
+    'hi-IN': 'माफ़ कीजिए, अभी हमारे पास स्टॉक में {query} नहीं है।',
+    'ta-IN': 'மன்னிக்கவும், இப்போது எங்களிடம் {query} இருப்பில் இல்லை.',
+  },
+  alt_budget: {
+    'en-IN': 'The closest one is above your {budget} budget: {item}.',
+    'hi-IN': 'सबसे नज़दीकी विकल्प आपके {budget} के बजट से ऊपर है: {item}।',
+    'ta-IN': 'மிக நெருக்கமானது உங்கள் {budget} பட்ஜெட்டை விட அதிகம்: {item}.',
+  },
+  alt_size: {
+    'en-IN': 'Size {size} is not available; these are in stock in other sizes: {list}.',
+    'hi-IN': 'साइज़ {size} उपलब्ध नहीं है; ये दूसरे साइज़ में स्टॉक में हैं: {list}।',
+    'ta-IN': '{size} அளவு கிடைக்கவில்லை; இவை மற்ற அளவுகளில் இருப்பில் உள்ளன: {list}.',
+  },
+  alt_colour: {
+    'en-IN': 'Not in {colour}, but in another colour: {list}.',
+    'hi-IN': '{colour} नहीं, पर दूसरे रंग में: {list}।',
+    'ta-IN': '{colour} நிறத்தில் இல்லை, ஆனால் வேறு நிறத்தில்: {list}.',
+  },
+  alt_material: {
+    'en-IN': 'Not in {material}, but in another material: {list}.',
+    'hi-IN': '{material} में नहीं, पर दूसरे मटीरियल में: {list}।',
+    'ta-IN': '{material} இல் இல்லை, ஆனால் வேறு துணி வகையில்: {list}.',
+  },
+  material_unrecorded: {
+    'en-IN': 'These match the rest of your request, but their material is not recorded, so I cannot confirm they are {material}: {list}. The shopkeeper can check for you.',
+    'hi-IN': 'ये आपकी बाकी ज़रूरतों से मेल खाते हैं, पर इनका मटीरियल दर्ज नहीं है, इसलिए मैं पक्का नहीं कह सकता कि ये {material} के हैं: {list}। दुकानदार आपके लिए जाँच सकते हैं।',
+    'ta-IN': 'இவை உங்கள் மற்ற தேவைகளுக்குப் பொருந்துகின்றன, ஆனால் இவற்றின் துணி வகை பதிவு செய்யப்படவில்லை, எனவே இவை {material} என்று உறுதிப்படுத்த முடியாது: {list}. கடைக்காரர் உங்களுக்காகச் சரிபார்க்கலாம்.',
+  },
+  alt_question: {
+    'en-IN': 'Would you like one of these, or shall I look for something else?',
+    'hi-IN': 'क्या आप इनमें से कोई लेंगे, या मैं कुछ और देखूँ?',
+    'ta-IN': 'இவற்றில் ஒன்று வேண்டுமா, அல்லது வேறு ஏதாவது தேடட்டுமா?',
   },
   unclear_speech: {
     'en-IN': 'I\'m not sure I heard that correctly: "{heard}". I have not changed anything. Please say it again, or type it.',
@@ -259,6 +300,46 @@ export const TEMPLATES = {
     'en-IN': 'nothing is in stock right now',
     'hi-IN': 'अभी स्टॉक में कुछ नहीं है',
     'ta-IN': 'இப்போது இருப்பில் எதுவும் இல்லை',
+  },
+  why_none_colour: {
+    'en-IN': 'nothing that fits your other requirements is in stock in {colour}',
+    'hi-IN': 'आपकी बाकी ज़रूरतों वाला कुछ भी {colour} रंग में स्टॉक में नहीं है',
+    'ta-IN': 'உங்கள் மற்ற தேவைகளுக்கு ஏற்றது எதுவும் {colour} நிறத்தில் இருப்பில் இல்லை',
+  },
+  why_none_size: {
+    'en-IN': 'nothing that fits your other requirements is in stock in size {size}',
+    'hi-IN': 'आपकी बाकी ज़रूरतों वाला कुछ भी साइज़ {size} में स्टॉक में नहीं है',
+    'ta-IN': 'உங்கள் மற்ற தேவைகளுக்கு ஏற்றது எதுவும் {size} அளவில் இருப்பில் இல்லை',
+  },
+  why_none_material: {
+    'en-IN': 'nothing that fits your other requirements is recorded as {material}',
+    'hi-IN': 'आपकी बाकी ज़रूरतों वाला कुछ भी {material} के रूप में दर्ज नहीं है',
+    'ta-IN': 'உங்கள் மற்ற தேவைகளுக்கு ஏற்றது எதுவும் {material} என பதிவு செய்யப்படவில்லை',
+  },
+  why_none_material_unknown: {
+    'en-IN': 'the material of the matching items is not recorded, so I cannot confirm they are {material}',
+    'hi-IN': 'मेल खाने वाले सामान का मटीरियल दर्ज नहीं है, इसलिए मैं पक्का नहीं कह सकता कि वे {material} के हैं',
+    'ta-IN': 'பொருந்தும் பொருட்களின் துணி வகை பதிவு செய்யப்படவில்லை, எனவே அவை {material} என்று உறுதிப்படுத்த முடியாது',
+  },
+  why_none_all: {
+    'en-IN': 'nothing in stock meets all of your requirements',
+    'hi-IN': 'स्टॉक में कुछ भी आपकी सभी ज़रूरतें पूरी नहीं करता',
+    'ta-IN': 'இருப்பில் உள்ள எதுவும் உங்கள் எல்லாத் தேவைகளையும் பூர்த்தி செய்யவில்லை',
+  },
+  why_material: {
+    'en-IN': 'is {material}, as you asked',
+    'hi-IN': '{material} का है, जैसा आपने कहा',
+    'ta-IN': 'நீங்கள் கேட்டபடி {material}',
+  },
+  why_material_other: {
+    'en-IN': 'is {material}, not {wanted}',
+    'hi-IN': '{material} का है, {wanted} का नहीं',
+    'ta-IN': '{material}, {wanted} அல்ல',
+  },
+  why_material_unknown: {
+    'en-IN': 'material not recorded',
+    'hi-IN': 'मटीरियल दर्ज नहीं है',
+    'ta-IN': 'துணி வகை பதிவு செய்யப்படவில்லை',
   },
   why_category: {
     'en-IN': 'matches the {category} you asked for',
@@ -360,10 +441,10 @@ export const TEMPLATES = {
     'hi-IN': 'ये रहे दूसरे {what} जो मैंने अभी तक नहीं दिखाए: {list}। {question}',
     'ta-IN': 'நான் இதுவரை காட்டாத மற்ற {what}: {list}. {question}',
   },
-  more_over_budget: {
-    'en-IN': 'There are no other {what} within your {budget} budget. Outside your budget we also have: {list}. Would you like one of these?',
-    'hi-IN': 'आपके {budget} के बजट में और कोई {what} नहीं हैं। बजट से ऊपर हमारे पास ये भी हैं: {list}। क्या आप इनमें से कोई लेंगे?',
-    'ta-IN': 'உங்கள் {budget} பட்ஜெட்டில் வேறு {what} இல்லை. பட்ஜெட்டுக்கு மேல் இவையும் உள்ளன: {list}. இவற்றில் ஒன்று வேண்டுமா?',
+  more_none_short: {
+    'en-IN': 'There are no other {what} in stock besides the ones I already showed you.',
+    'hi-IN': 'जो मैंने दिखाए उनके अलावा स्टॉक में और कोई {what} नहीं हैं।',
+    'ta-IN': 'நான் ஏற்கனவே காட்டியவை தவிர வேறு {what} இருப்பில் இல்லை.',
   },
   more_none: {
     'en-IN': 'Sorry, there are no other {what} in stock besides the ones I already showed you. Would you like to look at a different product?',
@@ -413,6 +494,26 @@ export const VOCAB = {
   or: { 'en-IN': 'or', 'hi-IN': 'या', 'ta-IN': 'அல்லது' } as Partial<Record<LanguageCode, string>>,
   options: { 'en-IN': 'options', 'hi-IN': 'विकल्प', 'ta-IN': 'விருப்பங்கள்' } as Partial<Record<LanguageCode, string>>,
   items: { 'en-IN': 'items', 'hi-IN': 'सामान', 'ta-IN': 'பொருட்கள்' } as Partial<Record<LanguageCode, string>>,
+  /** "{x}" is replaced with the size or the amount. */
+  sizeLabel: { 'en-IN': 'size {x}', 'hi-IN': 'साइज़ {x}', 'ta-IN': '{x} அளவு' } as Partial<Record<LanguageCode, string>>,
+  upTo: { 'en-IN': 'up to {x}', 'hi-IN': '{x} तक', 'ta-IN': '{x} வரை' } as Partial<Record<LanguageCode, string>>,
+  /** Known materials (normalised keys). In English the owner's own wording is shown instead. */
+  material: {
+    cotton: { 'en-IN': 'cotton', 'hi-IN': 'कॉटन', 'ta-IN': 'பருத்தி' },
+    silk: { 'en-IN': 'silk', 'hi-IN': 'सिल्क', 'ta-IN': 'பட்டு' },
+    linen: { 'en-IN': 'linen', 'hi-IN': 'लिनन', 'ta-IN': 'லினன்' },
+    wool: { 'en-IN': 'wool', 'hi-IN': 'ऊन', 'ta-IN': 'கம்பளி' },
+    leather: { 'en-IN': 'leather', 'hi-IN': 'लेदर', 'ta-IN': 'லெதர்' },
+    'faux leather': { 'en-IN': 'faux leather', 'hi-IN': 'नकली लेदर', 'ta-IN': 'செயற்கை லெதர்' },
+    denim: { 'en-IN': 'denim', 'hi-IN': 'डेनिम', 'ta-IN': 'டெனிம்' },
+    polyester: { 'en-IN': 'polyester', 'hi-IN': 'पॉलिएस्टर', 'ta-IN': 'பாலியஸ்டர்' },
+    rayon: { 'en-IN': 'rayon', 'hi-IN': 'रेयॉन', 'ta-IN': 'ரேயான்' },
+    georgette: { 'en-IN': 'georgette', 'hi-IN': 'जॉर्जेट', 'ta-IN': 'ஜார்ஜெட்' },
+    chiffon: { 'en-IN': 'chiffon', 'hi-IN': 'शिफॉन', 'ta-IN': 'ஷிஃபான்' },
+    velvet: { 'en-IN': 'velvet', 'hi-IN': 'वेलवेट', 'ta-IN': 'வெல்வெட்' },
+    nylon: { 'en-IN': 'nylon', 'hi-IN': 'नायलॉन', 'ta-IN': 'நைலான்' },
+    suede: { 'en-IN': 'suede', 'hi-IN': 'स्वेड', 'ta-IN': 'ஸ்வேட்' },
+  } as Record<string, Partial<Record<LanguageCode, string>>>,
   category: {
     shirt: { 'en-IN': 'shirts', 'hi-IN': 'शर्ट', 'ta-IN': 'சட்டைகள்' },
     trousers: { 'en-IN': 'trousers', 'hi-IN': 'पैंट', 'ta-IN': 'பேன்ட்' },

@@ -68,10 +68,10 @@ describe('recommender: filters', () => {
 });
 
 describe('recommender: ranking and explanations', () => {
-  it('ranks a colour and size match above a mismatch', () => {
+  it('colour and size are requirements: a different colour is never a recommendation', () => {
     const { recommendations } = recommend(db, { category: 'jacket', maxPricePaise: 200_000, colour: 'brown', size: 'L' });
-    expect(names(recommendations)).toEqual(['Brown Leather Jacket', 'Black Leather Jacket']);
-    expect(recommendations[0]!.score).toBeGreaterThan(recommendations[1]!.score);
+    expect(names(recommendations)).toEqual(['Brown Leather Jacket']);
+    expect(recommendations[0]!.sizesInStock).toEqual(['L']);
   });
 
   it('ranks deeper stock higher when preferences tie, then cheaper first', () => {
@@ -98,17 +98,21 @@ describe('recommender: ranking and explanations', () => {
   it('gives every recommendation a non-empty explanation built from real values', () => {
     const [top] = recommend(db, { category: 'jacket', maxPricePaise: 200_000, colour: 'black', size: 'L' }).recommendations;
     expect(top!.explanation).toBe(
-      'matches the jackets you asked for, ₹1,899 is within your ₹2,000 budget, comes in your preferred colour, black, size L is in stock, 9 in stock',
+      'matches the jackets you asked for, ₹1,899 is within your ₹2,000 budget, comes in your preferred colour, black, size L is in stock, 4 in stock',
     );
   });
 
-  it('says plainly when a preference is not met, without hiding the product', () => {
-    const { recommendations } = recommend(db, { category: 'jacket', colour: 'brown', size: 'XL', maxPricePaise: 200_000 });
-    const brown = recommendations.find((r) => r.colour === 'brown')!;
+  it('an unmet requirement is never a recommendation; alternatives say which requirement they miss', () => {
+    // Brown XL has 0 stock.
+    const r = recommend(db, { category: 'jacket', colour: 'brown', size: 'XL', maxPricePaise: 200_000 });
+    expect(r.recommendations).toEqual([]);
+    expect(r.noMatch).toMatchObject({ reason: 'no_exact_match' });
+    const brown = r.alternatives.find((a) => a.colour === 'brown')!;
     expect(brown.explanation).toContain('size XL is not in stock (available: M, L)');
-    const black = recommendations.find((r) => r.colour === 'black')!;
+    const black = r.alternatives.find((a) => a.colour === 'black')!;
     expect(black.explanation).toContain('is black, not brown');
     expect(black.explanation).toContain('size XL is in stock');
+    for (const a of r.alternatives) expect(a.reasons.some((x) => x.points === 0 && x.criterion !== 'stock')).toBe(true);
   });
 
   it('explains in Hindi and Tamil from hand-written templates', async () => {
@@ -153,15 +157,11 @@ describe('recommender: nothing suitable', () => {
     expect(r.alternatives.every((a) => a.explanation.includes('is not typically for winter wear'))).toBe(true);
   });
 
-  it('over budget → reports the cheapest real price, offers same-category options marked over budget plus others within it', () => {
+  it('over budget → reports the cheapest real price and offers only that one, labelled over budget', () => {
     const r = recommend(db, { category: 'jacket', maxPricePaise: 100_000 });
     expect(r.noMatch).toMatchObject({ reason: 'over_budget', cheapestPaise: 189_900 });
-    const sameCategory = r.alternatives.filter((a) => a.category === 'jacket');
-    expect(sameCategory.length).toBeGreaterThan(0);
-    expect(sameCategory[0]!.explanation).toContain('₹1,899 is above your ₹1,000 budget');
-    const others = r.alternatives.filter((a) => a.category !== 'jacket');
-    expect(others.every((a) => a.fromPricePaise <= 100_000)).toBe(true);
-    expect(r.alternatives.every((a) => a.stock > 0)).toBe(true);
+    expect(names(r.alternatives)).toEqual(['Black Leather Jacket']);
+    expect(r.alternatives[0]!.explanation).toContain('₹1,899 is above your ₹1,000 budget');
   });
 
   it('nothing in stock anywhere → no alternatives, nothing invented', () => {
@@ -176,9 +176,10 @@ describe('recommender: nothing suitable', () => {
     expect(r.alternatives.length).toBeGreaterThan(0);
   });
 
-  it('an unavailable size keeps the product but is flagged and ranks below one with the size', () => {
+  it('an unavailable size is not a match: the product is offered as an alternative, flagged', () => {
     const r = recommend(db, { category: 'jeans', size: 'XL' }); // jeans XL has 0 stock
-    expect(r.recommendations).toHaveLength(1);
-    expect(r.recommendations[0]!.explanation).toContain('size XL is not in stock (available: M, L)');
+    expect(r.recommendations).toEqual([]);
+    expect(r.noMatch).toMatchObject({ reason: 'size_unavailable' });
+    expect(r.alternatives[0]!.explanation).toContain('size XL is not in stock (available: M, L)');
   });
 });
