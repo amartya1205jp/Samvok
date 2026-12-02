@@ -123,3 +123,24 @@ describe('context intents', () => {
   });
 });
 
+
+describe('a greeting followed by a question is not just a greeting', () => {
+  it.each(['Hello', 'Hi!', 'Hello there', 'Hi SAM', 'Good morning', 'Namaste ji', 'Vanakkam', 'hey hey'])('"%s" is a greeting', (text) => {
+    expect(parseUtterance(text)).toEqual({ intent: 'greeting' });
+  });
+
+  // Production report: each of these was answered with the welcome message again.
+  it.each([
+    'Hi, is the Cardivan in stock?',
+    'Hi, do you have sweaters?',
+    'Hello, what are your opening hours?',
+    'Good morning, what do you sell?',
+    'Hey, where is your shop?',
+  ])('"%s" is not a greeting', (text) => {
+    expect(parseUtterance(text).intent).not.toBe('greeting');
+  });
+
+  it('still reads product requests that open with a greeting', () => {
+    expect(parseUtterance('Hi, do you have coats?', { categories: ['coat'], colours: [] })).toMatchObject({ intent: 'product_search', category: 'coat' });
+  });
+});

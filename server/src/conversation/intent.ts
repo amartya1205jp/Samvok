@@ -151,6 +151,10 @@ function normalise(raw: string): string {
 /** Categories and colours from the shop's own catalogue, so products the owner adds are understood too. */
 export interface CatalogueTerms { categories: string[]; colours: string[] }
 
+const GREETING = /^ (hi|hello|hey|namaste|namaskar|good (morning|afternoon|evening)|vanakkam)\b/;
+/** Words that can follow a greeting without asking anything: "Hello there", "Hi SAM", "Namaste ji". */
+const GREETING_FILLER = /\b(hi|hello|hey|there|sam|ji|sir|madam|everyone|all|again)\b/g;
+
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 function findCatalogueTerm(t: string, terms: string[] | undefined): string | undefined {
@@ -240,6 +244,8 @@ export function parseUtterance(raw: string, catalogue?: CatalogueTerms): ParsedU
   // must not be answered from the previous product's context.
   if (isShopping && has(t, /\b(something|anything|items?|products?|clothes|clothing|dress(es)?|options?|stuff)\b/)) return strip({ intent: 'product_search', ...base });
   if (has(t, /\b(thank you|thanks|thank|thx)\b/)) return { intent: 'thanks' };
-  if (has(t, /^ (hi|hello|hey|namaste|namaskar|good (morning|afternoon|evening)|vanakkam)\b/)) return { intent: 'greeting' };
+  // Only a bare greeting ("Hello", "Hi there") is answered with the welcome. "Hi, is the Cardivan
+  // in stock?" asks something SAM cannot answer, so it goes to the shopkeeper like any unknown request.
+  if (has(t, GREETING)) return t.replace(GREETING, ' ').replace(GREETING_FILLER, ' ').trim() ? { intent: 'unknown' } : { intent: 'greeting' };
   return { intent: 'unknown' };
 }
