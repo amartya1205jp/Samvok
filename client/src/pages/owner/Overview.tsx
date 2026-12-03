@@ -55,7 +55,7 @@ export function Overview() {
               ))}
             </ul>
           )}
-          {d.warnings.length > 0 && <Link to="/owner?tab=inventory" className="mt-3 inline-flex min-h-11 items-center gap-1 font-semibold text-primary-ink underline underline-offset-4">Open inventory <ArrowRight className="h-4 w-4" aria-hidden /></Link>}
+          {d.warnings.length > 0 && <Link to="/owner?tab=inventory" className="mt-3 inline-flex min-h-11 items-center gap-1 font-semibold text-accent-ink underline underline-offset-4">Open inventory <ArrowRight className="h-4 w-4" aria-hidden /></Link>}
         </Card>
 
         <Card className="p-5">
@@ -72,7 +72,7 @@ export function Overview() {
               ))}
             </ul>
           )}
-          <Link to="/owner?tab=orders" className="mt-3 inline-flex min-h-11 items-center gap-1 font-semibold text-primary-ink underline underline-offset-4">All orders <ArrowRight className="h-4 w-4" aria-hidden /></Link>
+          <Link to="/owner?tab=orders" className="mt-3 inline-flex min-h-11 items-center gap-1 font-semibold text-accent-ink underline underline-offset-4">All orders <ArrowRight className="h-4 w-4" aria-hidden /></Link>
         </Card>
       </div>
 

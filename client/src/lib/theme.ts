@@ -14,7 +14,7 @@ let current: Theme = typeof window === 'undefined' ? 'light' : initial();
 
 function apply(theme: Theme) {
   document.documentElement.dataset.theme = theme;
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#09090b' : '#ffffff');
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#0d1117' : '#ffffff');
 }
 if (typeof window !== 'undefined') apply(current);
 

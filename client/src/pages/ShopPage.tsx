@@ -189,7 +189,7 @@ function ShopConsole({ info, voice, onLogout }: { info: StoreInfo | null; voice:
             {!loaded ? <Spinner /> : snapshot ? (
               <MessageList messages={snapshot.messages} perspective="shopkeeper" onSpeak={(t, l) => void speak(t, l, voice, 'staff')} />
             ) : (
-              <p className="py-16 text-center text-muted">No customer yet. Open the <a className="font-semibold text-primary-ink underline" href="/customer" target="_blank" rel="noreferrer">customer screen</a> on another device or tab and choose a language.</p>
+              <p className="py-16 text-center text-muted">No customer yet. Open the <a className="font-semibold text-accent-ink underline" href="/customer" target="_blank" rel="noreferrer">customer screen</a> on another device or tab and choose a language.</p>
             )}
           </div>
           <div className="space-y-3 border-t border-line bg-ivory/60 px-5 py-4">
@@ -223,7 +223,7 @@ function ShopConsole({ info, voice, onLogout }: { info: StoreInfo | null; voice:
                 <div className="mb-3 flex flex-wrap gap-2"><Badge tone="ok">Order {order.orderNumber}</Badge><Badge tone="warn">Unpaid</Badge></div>
                 <QuoteSummary order={order} compact />
               </>
-            ) : snapshot ? <QuoteSummary quote={snapshot.quote} compact /> : <p className="text-sm text-muted">—</p>}
+            ) : snapshot ? <QuoteSummary quote={snapshot.quote} compact /> : <p className="text-sm text-muted">No items yet.</p>}
           </Card>
 
           <Card className="p-5">

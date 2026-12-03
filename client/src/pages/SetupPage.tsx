@@ -134,8 +134,8 @@ export function SetupPage({ info, voice, reload }: { info: StoreInfo | null; voi
   };
 
   const summary = useMemo(() => [
-    ['Shop', business.name || '—'],
-    ['Owner', owner.name || '—'],
+    ['Shop', business.name || 'Not entered'],
+    ['Owner', owner.name || 'Not entered'],
     ['Customer language', getLanguage(customerLanguage).name],
     ['Shopkeeper language', getLanguage(shopkeeperLanguage).name],
     ['Products', filledProducts.length ? `${filledProducts.length} line${filledProducts.length > 1 ? 's' : ''}` : 'None yet (add later)'],
@@ -192,7 +192,7 @@ export function SetupPage({ info, voice, reload }: { info: StoreInfo | null; voi
                 <Field label="Choose an owner PIN (6–8 digits)" error={errors.pin}><Input type="password" inputMode="numeric" autoComplete="new-password" maxLength={8} value={owner.pin} onChange={(e) => setOwner({ ...owner, pin: e.target.value.replace(/\D/g, '') })} className="text-center text-2xl tracking-[0.5em]" /></Field>
                 <Field label="Type the PIN again" error={errors.pin2}><Input type="password" inputMode="numeric" autoComplete="new-password" maxLength={8} value={owner.pin2} onChange={(e) => setOwner({ ...owner, pin2: e.target.value.replace(/\D/g, '') })} className="text-center text-2xl tracking-[0.5em]" /></Field>
               </div>
-              <Notice tone="info">For safety, type your PIN. Never say it aloud — voice can never unlock owner controls.</Notice>
+              <Notice tone="info">For safety, type your PIN. Never say it aloud: voice can never unlock owner controls.</Notice>
             </Card>
           )}
 

@@ -7,7 +7,7 @@ export function cx(...parts: (string | false | null | undefined)[]) {
 type Variant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'success' | 'sam';
 const VARIANTS: Record<Variant, string> = {
   primary: 'bg-primary text-on-primary hover:bg-primary-strong',
-  secondary: 'bg-surface text-fg border border-line hover:border-primary/60',
+  secondary: 'bg-surface text-fg border border-line hover:border-accent/60',
   ghost: 'text-fg-soft hover:bg-surface-2',
   danger: 'bg-danger text-on-danger hover:opacity-90',
   success: 'bg-primary text-on-primary hover:bg-primary-strong',
@@ -42,7 +42,7 @@ export function Badge({ tone = 'neutral', children, className }: { tone?: Tone; 
     warn: 'bg-attention-soft text-attention-ink',
     ok: 'bg-primary-soft text-primary-ink',
     bad: 'bg-danger-soft text-danger-ink',
-    info: 'bg-primary-soft text-primary-ink',
+    info: 'bg-accent-soft text-accent-ink',
     sam: 'bg-sam-soft text-sam-ink',
   };
   return <span className={cx('inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-semibold', tones[tone], className)}>{children}</span>;

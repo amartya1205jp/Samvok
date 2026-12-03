@@ -54,7 +54,7 @@ export function PinLogin({ title, need, demoAuth }: { title: string; need: 'staf
               : 'Each person has their own PIN. Voice can never unlock staff controls. Forgot your PIN? Ask the owner to set a new one under Employees.'}
           </p>
         </Card>
-        <p className="mt-6 text-center"><Link to="/modes" className="font-semibold text-primary-ink underline underline-offset-4">Back to modes</Link></p>
+        <p className="mt-6 text-center"><Link to="/modes" className="font-semibold text-accent-ink underline underline-offset-4">Back to modes</Link></p>
       </main>
     </div>
   );

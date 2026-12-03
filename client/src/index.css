@@ -7,6 +7,8 @@
  *   orange – SAM and important interactions
  *   yellow – attention states
  *   red    – destructive warnings
+ * accent – secondary highlights (text links, info badges, stock counts, secondary-button hover).
+ *          In light mode it is the same blue as primary; in dark mode it is a sparing aqua.
  */
 :root {
   --c-canvas: #ffffff;
@@ -21,6 +23,9 @@
   --c-on-primary: #ffffff;
   --c-primary-soft: #dbeafe;
   --c-primary-ink: #1d4ed8;
+  --c-accent: #1d4ed8;
+  --c-accent-soft: #dbeafe;
+  --c-accent-ink: #1d4ed8;
   --c-sam: #f97316;
   --c-sam-strong: #ea580c;
   --c-on-sam: #111827;
@@ -41,35 +46,41 @@
 }
 
 [data-theme="dark"] {
-  /* Dark theme: black surfaces and orange only — no blue. */
-  --c-canvas: #090909;
-  --c-surface: #111111;
-  --c-surface-2: #191919;
-  --c-line: #2b2b2b;
-  --c-fg: #ffffff;
-  --c-fg-soft: #bdbdbd;
-  --c-muted: #bdbdbd;
+  /*
+   * Dark theme: deep charcoal and cool slate for depth, Samvok orange as the brand and
+   * primary colour, and aqua only as a sparing secondary accent. All text pairs meet WCAG AA.
+   */
+  --c-canvas: #0d1117;       /* page background */
+  --c-surface: #161d27;      /* cards, panels, sections */
+  --c-surface-2: #1e2938;    /* elevated and inset surfaces */
+  --c-line: #293548;         /* dividers and card borders */
+  --c-fg: #e2e8f0;           /* primary text: 13.7:1 on surface */
+  --c-fg-soft: #cbd5e1;      /* body text: 11.4:1 on surface */
+  --c-muted: #94a3b8;        /* secondary text: 5.7:1 on surface-2 */
   --c-primary: #f97316;
   --c-primary-strong: #fdba74;
-  --c-on-primary: #090909;
-  --c-primary-soft: #26140a;
+  --c-on-primary: #0d1117;   /* 5.3:1 or more across the orange gradient */
+  --c-primary-soft: #362925; /* orange at 14% over surface */
   --c-primary-ink: #fdba74;
+  --c-accent: #38bdf8;
+  --c-accent-soft: #1b3344;  /* aqua at 14% over surface */
+  --c-accent-ink: #38bdf8;   /* 7.9:1 on surface */
   --c-sam: #f97316;
   --c-sam-strong: #fdba74;
-  --c-on-sam: #090909;
-  --c-sam-soft: #26140a;
+  --c-on-sam: #0d1117;
+  --c-sam-soft: #362925;
   --c-sam-ink: #fdba74;
-  --c-attention: #fdba74;
-  --c-on-attention: #090909;
-  --c-attention-soft: #221a10;
-  --c-attention-ink: #fdba74;
+  --c-attention: #fbbf24;    /* amber, so warnings no longer read as brand orange */
+  --c-on-attention: #0d1117;
+  --c-attention-soft: #313027;
+  --c-attention-ink: #fcd34d;
   --c-danger: #ef4444;
-  --c-on-danger: #090909;
-  --c-danger-soft: #2a0e0e;
+  --c-on-danger: #0d1117;
+  --c-danger-soft: #34222b;
   --c-danger-ink: #fca5a5;
-  --c-focus: #fdba74;
+  --c-focus: #38bdf8;
   --c-logo-bubble: #f97316;
-  --c-logo-wave: #090909;
+  --c-logo-wave: #0d1117;
   color-scheme: dark;
 }
 
@@ -89,6 +100,9 @@
   --color-on-primary: var(--c-on-primary);
   --color-primary-soft: var(--c-primary-soft);
   --color-primary-ink: var(--c-primary-ink);
+  --color-accent: var(--c-accent);
+  --color-accent-soft: var(--c-accent-soft);
+  --color-accent-ink: var(--c-accent-ink);
   --color-sam: var(--c-sam);
   --color-sam-strong: var(--c-sam-strong);
   --color-on-sam: var(--c-on-sam);
@@ -113,8 +127,8 @@
   --color-marigold-soft: var(--c-sam-soft);
   --color-madder: var(--c-danger-ink);
   --color-madder-soft: var(--c-danger-soft);
-  --color-peacock: var(--c-primary-ink);
-  --color-peacock-soft: var(--c-primary-soft);
+  --color-peacock: var(--c-accent-ink);
+  --color-peacock-soft: var(--c-accent-soft);
 
   --animate-pulse-ring: pulse-ring 1.6s cubic-bezier(0.2, 0.6, 0.4, 1) infinite;
   --animate-rise: rise 0.22s ease-out both;
@@ -148,6 +162,12 @@ body {
 [data-theme="dark"] .bg-sam-soft { background-image: linear-gradient(180deg, rgb(249 115 22 / 0.14), rgb(194 65 12 / 0.08)); }
 [data-theme="dark"] [aria-current="page"].border-sam,
 [data-theme="dark"] [aria-pressed="true"] { box-shadow: inset 0 -2px 0 #f97316; }
+
+/* Dark theme: cards lift slightly off the charcoal page. */
+[data-theme="dark"] section.rounded-xl.border-line.bg-surface { box-shadow: inset 0 1px 0 rgb(148 163 184 / 0.06), 0 12px 28px -16px rgb(0 0 0 / 0.7); }
+
+/* Dark theme: form fields get a visible slate edge (3.5:1), leaving card dividers quiet. Focus styles still win. */
+[data-theme="dark"] :is(input, select, textarea, label).border-line.bg-canvas:not(:focus):not(:focus-within) { border-color: #64748b; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; }

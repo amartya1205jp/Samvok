@@ -56,7 +56,7 @@ export const GUIDES: Guide[] = [
   },
   {
     key: 'guide:privacy', title: 'Privacy and security',
-    body: 'API keys stay on the server. Staff sign in with a personal PIN, and important actions are recorded in the activity log. When an AI reasoning service is enabled, SAM sends it only your request, the screen you are on, your role, product category names and relevant help text — not customer conversations, prices or orders.',
+    body: 'API keys stay on the server. Staff sign in with a personal PIN, and important actions are recorded in the activity log. When an AI reasoning service is enabled, SAM sends it only your request, the screen you are on, your role, product category names and relevant help text, not customer conversations, prices or orders.',
   },
   {
     key: 'guide:setup', title: 'Setting up a new shop',

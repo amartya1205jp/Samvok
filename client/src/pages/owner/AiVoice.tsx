@@ -92,7 +92,7 @@ export function AiVoice({ voice: initialVoice, reasoning: initialReasoning, stor
             <Button variant={store.samReasoning === 'deterministic' ? 'primary' : 'secondary'} aria-pressed={store.samReasoning === 'deterministic'} onClick={() => void setMode('deterministic')}>Samvok rules only (no AI calls)</Button>
           </div>
         </fieldset>
-        <Notice tone="info" className="mt-4">Order: Gemini → Groq (only when Gemini is busy, down or times out) → Samvok rules. Sent to a model: the request, the screen, your role, product category and colour names and relevant help text — never customer conversations, prices, stock or orders. Samvok never changes your provider plan.</Notice>
+        <Notice tone="info" className="mt-4">Order: Gemini → Groq (only when Gemini is busy, down or times out) → Samvok rules. Sent to a model: the request, the screen, your role, product category and colour names and relevant help text, but never customer conversations, prices, stock or orders. Samvok never changes your provider plan.</Notice>
       </Card>
     </div>
   );

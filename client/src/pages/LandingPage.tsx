@@ -69,7 +69,7 @@ export function LandingPage({ info, voice, reasoning, error }: { info: StoreInfo
   const sam = useSam();
   const steps = [
     { n: '01', title: 'The customer speaks', body: 'In Tamil, Hindi, Bengali or any of 11 Indian languages. No app to install: the shop’s tablet listens.' },
-    { n: '02', title: 'Samvok understands and checks', body: 'It translates for the shopkeeper and answers from the shop’s real stock and prices — never invented ones.' },
+    { n: '02', title: 'Samvok understands and checks', body: 'It translates for the shopkeeper and answers from the shop’s real stock and prices, never invented ones.' },
     { n: '03', title: 'People stay in charge', body: 'Discounts need the shopkeeper’s approval. Orders need the customer’s confirmation. SAM asks before changing anything.' },
   ];
   const people = [
@@ -88,7 +88,7 @@ export function LandingPage({ info, voice, reasoning, error }: { info: StoreInfo
               Speak your language.<br /><span className="text-primary-ink">Sell in theirs.</span>
             </h1>
             <p className="mt-6 max-w-xl text-xl leading-relaxed text-fg-soft">
-              Samvok sits on the shop counter and lets a shopkeeper and a customer talk to each other in their own languages — with answers taken from the shop’s real inventory.
+              Samvok sits on the shop counter and lets a shopkeeper and a customer talk to each other in their own languages, with answers taken from the shop’s real inventory.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Link to="/modes" className="inline-flex min-h-14 items-center gap-2 rounded-lg bg-primary px-7 text-lg font-bold text-on-primary hover:bg-primary-strong">
@@ -98,7 +98,7 @@ export function LandingPage({ info, voice, reasoning, error }: { info: StoreInfo
                 <AudioLines className="h-5 w-5" aria-hidden /> Talk to SAM
               </button>
             </div>
-            {info?.setup.setupRequired && <p className="mt-4 text-fg-soft">New here? <Link to="/setup" className="font-semibold text-primary-ink underline underline-offset-4">Set up your shop</Link> in a few minutes.</p>}
+            {info?.setup.setupRequired && <p className="mt-4 text-fg-soft">New here? <Link to="/setup" className="font-semibold text-accent-ink underline underline-offset-4">Set up your shop</Link> in a few minutes.</p>}
             {error && <Notice tone="bad" className="mt-6">Could not reach the Samvok server: {error}</Notice>}
           </div>
           <ExampleExchange />
@@ -130,7 +130,7 @@ export function LandingPage({ info, voice, reasoning, error }: { info: StoreInfo
                 </li>
               ))}
             </ul>
-            <Link to="/modes" className="mt-8 inline-flex min-h-12 items-center gap-2 font-bold text-primary-ink underline underline-offset-4">Choose your mode <ArrowRight className="h-5 w-5" aria-hidden /></Link>
+            <Link to="/modes" className="mt-8 inline-flex min-h-12 items-center gap-2 font-bold text-accent-ink underline underline-offset-4">Choose your mode <ArrowRight className="h-5 w-5" aria-hidden /></Link>
           </div>
         </section>
 
